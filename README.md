@@ -1,5 +1,12 @@
 # Kelektiv <> Renovation Central Design System
 
+## Overview
+
+This repo contains the foundations of the working design system + component library for Renovation Central.
+
+Components are generated from Figma using a structured pipeline
+
+
 A React + Tailwind v4 design system implementing the **Comparison Components** screen from the Figma file `RC - UX/UI + Shadcn` (frame node `9166:16724`), built following the [`FIGMA_TO_REACT_SPEC.md`](./FIGMA_TO_REACT_SPEC.md) workflow.
 
 ---
