@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* ============================================================
+ * Design tokens — generated 1:1 from the Figma file
+ * "RC - UX/UI + Shadcn" (TailwindCSS mode).
+ *
+ * Rule from FIGMA_TO_REACT_SPEC.md §6: token names MUST match
+ * Figma variable names exactly. Add tokens here only after
+ * reading them from the Figma right-hand inspector panel via
+ * the Claude Chrome extension.
+ * ============================================================ */
+@theme {
+  /* Comparison Components frame chrome (node 9166:16724) */
+  --color-comparison-frame-bg: #444444;
+  --color-comparison-frame-border: rgb(255 255 255 / 0.1);
+
+  /* SegmentedBar (node 9140:5383)
+     Colors confirmed from Figma right-hand inspector — every
+     value is a literal Tailwind palette token, so we map 1:1.
+       cyan-400  #22D3EE  positive band
+       cyan-700  #0E7490  negative band
+       green-500 #22C55E  down arrow
+       red-600   #DC2626  up arrow
+       gray-500  #6B7280  hatched overflow base
+       gray-300  #D1D5DB  tick labels & phase dividers  */
+  --radius-segmented-bar: 5px;
+}

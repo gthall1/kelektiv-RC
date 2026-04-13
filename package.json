@@ -1,0 +1,26 @@
+{
+  "name": "kelektiv-design-system",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.22.0",
+  "scripts": {
+    "dev": "pnpm --filter @kds/web dev",
+    "build": "pnpm -r build",
+    "storybook": "pnpm --filter @kds/ui storybook",
+    "build-storybook": "pnpm --filter @kds/ui build-storybook",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "@storybook/test": "8.6.18"
+    },
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}
