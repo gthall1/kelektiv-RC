@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { Button, type ButtonProps } from "../ui/button";
 import { cn } from "../../lib/cn";
 
 /**
@@ -7,8 +8,8 @@ import { cn } from "../../lib/cn";
  *
  *  Background:    #0F2A3E (deep navy)
  *  Prompt text:   light slate
- *  Primary CTA:   #F97316 orange
- *  Secondary CTA: white bg, dark text
+ *  Primary CTA:   orange (Button variant="primary")
+ *  Secondary CTA: white bg, dark text (Button variant="secondary")
  */
 
 export interface ComparisonFooterProps {
@@ -45,35 +46,23 @@ export function ComparisonFooter({
 export function FooterPrimaryButton({
   children,
   onClick,
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-}) {
+  ...props
+}: Omit<ButtonProps, "variant">) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex h-10 items-center rounded-md bg-[#F97316] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#EA580C]"
-    >
+    <Button variant="primary" onClick={onClick} {...props}>
       {children}
-    </button>
+    </Button>
   );
 }
 
 export function FooterSecondaryButton({
   children,
   onClick,
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-}) {
+  ...props
+}: Omit<ButtonProps, "variant">) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex h-10 items-center rounded-md bg-white px-5 text-sm font-semibold text-[#0F2A3E] shadow-sm transition hover:bg-[#F3F4F6]"
-    >
+    <Button variant="secondary" onClick={onClick} {...props}>
       {children}
-    </button>
+    </Button>
   );
 }

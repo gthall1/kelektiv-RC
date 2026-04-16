@@ -1,13 +1,20 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
+
+/* Scan every file inside @kds/ui so Tailwind v4 emits utilities used
+   inside the design-system package. This directive MUST live in the
+   same stylesheet as `@import "tailwindcss"`, otherwise Tailwind v4
+   skips it and any consumer app ships a CSS bundle missing the
+   ui-package utilities. */
+@source "./components/**/*.{ts,tsx}";
 
 /* ============================================================
  * Design tokens — generated 1:1 from the Figma file
  * "RC - UX/UI + Shadcn" (TailwindCSS mode).
  *
- * Rule from FIGMA_TO_REACT_SPEC.md §6: token names MUST match
+ * Rule from FIGMA_TO_REACT_SPEC.md §7: token names MUST match
  * Figma variable names exactly. Add tokens here only after
- * reading them from the Figma right-hand inspector panel via
- * the Claude Chrome extension.
+ * reading them from the Figma right-hand inspector panel.
  * ============================================================ */
 @theme {
   /* Comparison Components frame chrome (node 9166:16724) */
@@ -24,4 +31,21 @@
        gray-500  #6B7280  hatched overflow base
        gray-300  #D1D5DB  tick labels & phase dividers  */
   --radius-segmented-bar: 5px;
+}
+
+/* ============================================================
+ * Global base styles — loaded from the shared package so
+ * Storybook (via .storybook/preview.ts) and the deployed app
+ * render from one source. See FIGMA_TO_REACT_SPEC.md §13a.g
+ * and §14 rule 5. Do NOT duplicate these into apps/web/src/app.css.
+ * ============================================================ */
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }

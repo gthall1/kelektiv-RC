@@ -1,16 +1,14 @@
-@import "tailwindcss";
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+/* Font import, global resets, design tokens, and the Tailwind v4
+   @source directive for the ui package all live in
+   packages/ui/src/styles.css so Storybook and this app render from
+   one source (see FIGMA_TO_REACT_SPEC.md §13a.g). That file is
+   loaded via main.tsx before this one. */
 
-/* Make Tailwind v4 scan the @kds/ui source files so utility classes
-   used inside the design-system package are emitted into the bundle. */
-@source "../../../packages/ui/src/**/*.{ts,tsx}";
-
-html, body, #root {
-  margin: 0;
-  min-height: 100vh;
+/* App-only screen chrome — the comparison frame background that only
+   applies to the assembled screen, not to Storybook stories. */
+html,
+body,
+#root {
   background: #444444;
   color: white;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  font-feature-settings: "cv11", "ss01";
-  -webkit-font-smoothing: antialiased;
 }

@@ -1,5 +1,12 @@
-import { useState } from "react";
-import { ChevronDownIcon } from "../icons/Icons";
+import { useId, useState } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
+import { Label } from "../ui/label";
 import { cn } from "../../lib/cn";
 
 /**
@@ -9,9 +16,9 @@ import { cn } from "../../lib/cn";
  *   Frame:        1220 × 92, radius 8, padding 8 (spacing/2), space-between
  *   Background:   #F97316 (tailwind orange-500)
  *   Drop shadow:  0 4 12 0 rgba(0,0,0,0.25)
- *   Field:        164 × 60 vertical, gap spacing/2 (8)
- *   Field label:  "Detail level" (white, semibold, 12px)
- *   Field input:  white bg, 36-40 high, rounded-md, gray border
+ *   Field:        200 wide column, gap 10 between label and control
+ *   Field label:  white, semibold, 14px
+ *   Field input:  shadcn Select trigger (white bg, 48 high, rounded-md)
  */
 
 export interface PageFilterField {
@@ -54,29 +61,26 @@ const DEFAULT_FIELDS: PageFilterField[] = [
 ];
 
 function FilterSelect({ field }: { field: PageFilterField }) {
+  const id = useId();
   const [value, setValue] = useState(field.value);
+  const options = field.options ?? [field.value];
   return (
     <div className="flex w-[200px] flex-col gap-2.5">
-      <label className="text-sm font-medium leading-none text-white">
+      <Label htmlFor={id} className="text-white">
         {field.label}
-      </label>
-      <div className="relative">
-        <select
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="h-12 w-full appearance-none rounded-md border-0 bg-white pl-4 pr-10 text-base font-medium text-[#171717] shadow-sm outline-none transition focus:ring-2 focus:ring-white"
-        >
-          {(field.options ?? [field.value]).map((opt) => (
-            <option key={opt} value={opt}>
+      </Label>
+      <Select value={value} onValueChange={setValue}>
+        <SelectTrigger id={id} aria-label={field.label}>
+          <SelectValue placeholder={field.value} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((opt) => (
+            <SelectItem key={opt} value={opt}>
               {opt}
-            </option>
+            </SelectItem>
           ))}
-        </select>
-        <ChevronDownIcon
-          className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#6B7280]"
-          strokeWidth={2.25}
-        />
-      </div>
+        </SelectContent>
+      </Select>
     </div>
   );
 }

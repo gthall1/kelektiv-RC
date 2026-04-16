@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { SectionTitle } from "../section-title/SectionTitle";
 import { cn } from "../../lib/cn";
 
 /**
@@ -8,8 +9,9 @@ import { cn } from "../../lib/cn";
  * Mirrors Figma node 9966:239228. 928 × 258 wraps two cards side by side
  * (License + Contractor notes), each ~440 wide.
  *
- * Title is bold blue (#3B82F6). Row labels are uppercase gray-500.
- * Card has soft shadow and gray-200 border.
+ * Title is rendered via the shared SectionTitle primitive so the blue
+ * bold heading style has a single source of truth. Row labels are uppercase
+ * gray-500. Card has soft shadow and gray-200 border.
  */
 
 export interface ModalCardRow {
@@ -33,9 +35,8 @@ export function ModalCard({ icon, title, rows, body, className }: ModalCardProps
         className
       )}
     >
-      <header className="mb-5 flex items-center gap-2.5">
-        {icon}
-        <h3 className="text-xl font-bold tracking-tight text-[#3B82F6]">{title}</h3>
+      <header className="mb-5">
+        <SectionTitle icon={icon}>{title}</SectionTitle>
       </header>
       {rows ? (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-4 text-sm">

@@ -1,10 +1,21 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDownIcon, ChevronUpIcon, StarIcon } from "../icons/Icons";
+import { ChevronDownIcon, ChevronUpIcon } from "../icons/Icons";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../ui/collapsible";
+import { SectionTitle } from "../section-title/SectionTitle";
+import { StarRating } from "../star-rating/StarRating";
 import { cn } from "../../lib/cn";
 
 /**
- * CompareBids_BlockContainer — collapsible white card with a header and a body slot.
+ * CompareBids_BlockContainer — collapsible white card with a header and body slot.
  * Mirrors Figma node 9351:13805. 1252 wide, radius 5, padding ~24, blue header label.
+ *
+ * Built on @radix-ui/react-collapsible via the shadcn primitive at
+ * packages/ui/src/components/ui/collapsible.tsx and the shared SectionTitle
+ * in packages/ui/src/components/section-title/.
  */
 export interface BlockContainerProps {
   label: string;
@@ -22,31 +33,35 @@ export function BlockContainer({
   const [open, setOpen] = useState(defaultExpanded);
   const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
   return (
-    <section
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
       className={cn(
         "w-[1252px] overflow-hidden rounded-md border border-[#E5E7EB] bg-white shadow-sm",
         className
       )}
+      asChild
     >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-[#F9FAFB]"
-      >
-        <span className="text-xl font-bold tracking-tight text-[#3B82F6]">{label}</span>
-        <Chevron className="h-5 w-5 text-[#3B82F6]" strokeWidth={2.5} />
-      </button>
-      {open ? (
-        <div className="border-t border-[#E5E7EB] px-6 py-6">{children}</div>
-      ) : null}
-    </section>
+      <section>
+        <CollapsibleTrigger
+          className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-[#F9FAFB]"
+          aria-label={`Toggle ${label}`}
+        >
+          <SectionTitle as="span">{label}</SectionTitle>
+          <Chevron className="h-5 w-5 text-[#3B82F6]" strokeWidth={2.5} />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="border-t border-[#E5E7EB] px-6 py-6">
+          {children}
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 
 /* ============================================================
- * RateAndNotes — the typical body slot used inside BlockContainer
+ * RateAndNotes — typical body slot used inside BlockContainer
  * for the "Contractor" rating layout shown in the Figma frame.
+ * Built on the shared StarRating component.
  * ============================================================ */
 
 export interface RateAndNotesProps {
@@ -61,26 +76,15 @@ function RateColumn() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold uppercase tracking-wider text-[#6B7280]">Rate</span>
-        <div className="flex items-center gap-1">
-          {Array.from({ length: 5 }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setRating(i + 1)}
-              aria-label={`Rate ${i + 1} stars`}
-              className="transition"
-            >
-              <StarIcon
-                filled={i < rating}
-                className={cn(
-                  "h-6 w-6",
-                  i < rating ? "text-[#F97316]" : "text-[#D1D5DB]"
-                )}
-              />
-            </button>
-          ))}
-        </div>
+        <span className="text-sm font-semibold uppercase tracking-wider text-[#6B7280]">
+          Rate
+        </span>
+        <StarRating
+          value={rating}
+          onChange={setRating}
+          size="lg"
+          label="Contractor rating"
+        />
       </div>
       <textarea
         value={notes}

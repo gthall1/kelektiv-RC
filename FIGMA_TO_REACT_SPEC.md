@@ -78,7 +78,7 @@ Each team member must have the following installed and authenticated **before** 
 | **Vercel account + CLI** | Final deployment target. |
 | **The project's brand font** (e.g. Inter) loaded via Google Fonts CDN or self-hosted WOFF2 | Real text styles. Default `ui-sans-serif` will not match Figma. Wire the font in the global CSS **before** building the first chunk so type comparisons work from chunk 1. |
 
-> **Icons & assets policy:** This spec **does not** allow the use of generic third-party icon libraries (lucide-react, react-icons, heroicons, etc.). The Figma file's own icon library is the source of truth — see §3b below.
+> **Visual assets policy:** This spec **does not** allow generic third-party *visual* libraries (lucide-react, react-icons, heroicons, etc.) because their glyphs do not match Figma. The Figma file's own icon library is the source of truth for every icon, logo, font, color, and text string. See §3b below. This rule applies to **visual content only**. Headless behavior libraries (shadcn/ui, Radix, cva, tailwind-merge, etc.) are explicitly allowed and are in fact the required primitive layer. See §3c below.
 
 > **Version policy:** Always let the agents pick the **latest mutually-compatible stable versions** of React, TypeScript, Vite, shadcn/ui, Tailwind, Storybook, Vitest/Playwright, etc. Do not pin to old versions unless the project explicitly requires it.
 
@@ -180,11 +180,13 @@ Once a mode is chosen and confirmed, the agent uses it consistently across the r
 
 ---
 
-## 3b. Exact-Assets Requirement (NON-NEGOTIABLE)
+## 3b. Exact-Assets Requirement for VISUAL assets (NON-NEGOTIABLE)
 
 **Every visual asset in every component must come directly from the Figma file. Generic icon libraries, inline SVG approximations, and "looks close enough" placeholders are all rejected.**
 
 This is the single most important rule in this spec. It is the difference between a design system that the design team can actually rely on and one that quietly drifts every release.
+
+> **Scope of this rule.** §3b governs *visual* content only: icons, logos, images, fonts, colors, text copy, spacing, shadows, borders. It does **not** govern headless behavior libraries (shadcn/ui, Radix, cva, tailwind-merge, React Aria, etc.), which ship accessibility and state management, not pixels. Those libraries live under §3c and are explicitly encouraged. Freezing a third-party icon library version does not help because the glyph is wrong on day one, but freezing a headless primitive library is fine because it has no opinionated visuals until the team styles it.
 
 ### What counts as an "asset"
 
@@ -248,6 +250,180 @@ For every chunk that uses an icon or image:
 
 ---
 
+## 3c. Component Primitive Layer (shadcn/ui — REQUIRED)
+
+**Every interactive component in the design system sits on top of shadcn/ui primitives.** The Builder Agent does not hand-roll dropdowns, modals, checkboxes, accordions, tooltips, popovers, tabs, or buttons from raw `<select>` / `<input>` / `<div>`. It generates the matching shadcn primitive, then styles it to match Figma via the project's design tokens.
+
+### Why this is a requirement, not a suggestion
+
+- **Accessibility.** shadcn primitives use Radix under the hood, which gives real keyboard navigation, focus management, ARIA roles, portal behavior, escape-key handling, and click-outside dismissal. Hand-rolled equivalents almost always ship broken on at least one of these dimensions, and the failures are invisible to the Verifier Agent's screenshot-based checks.
+- **Consistency.** A `cva`-driven variant API keeps every component's prop shape (`variant`, `size`, `state`) aligned across the library. New components inherit this shape for free.
+- **Maintainability.** shadcn is copy-paste code that lives in the repo, not a black-box npm dependency. The team owns the source file and can restyle or extend it freely.
+- **Zero visual drift risk.** shadcn primitives have no opinionated visuals until the team styles them. Every pixel still comes from Figma via the project's tokens, so §3b is not violated.
+- **Speed.** Not rebuilding a focus-trapped dialog from scratch on every project is the single biggest "move fast" win this spec offers.
+
+### Required primitive coverage (generated at project kickoff)
+
+At project kickoff the Architect Agent populates `packages/ui/src/components/ui/` with **at minimum** the following primitives, regardless of whether the first screen uses all of them. This is the baseline primitive set every project starts with:
+
+| Primitive | Used for |
+|---|---|
+| `button` | Every CTA, icon button, and toolbar button |
+| `input` | Every text field |
+| `textarea` | Every multi-line text field |
+| `select` | Every dropdown / picker |
+| `checkbox` | Every checkbox |
+| `radio-group` | Every single-select radio |
+| `switch` | Every toggle |
+| `dialog` | Every modal |
+| `popover` | Every floating panel |
+| `dropdown-menu` | Every menu / overflow menu |
+| `tooltip` | Every hover tooltip |
+| `tabs` | Every tabbed section |
+| `accordion` / `collapsible` | Every expand / collapse section |
+| `card` | Every card shell |
+| `badge` | Every pill / label |
+| `separator` | Every divider |
+| `label` | Every form label |
+| `toast` / `sonner` | Every transient notification |
+
+If Figma shows an element that doesn't fit any of the above (e.g. a `combobox`, a `command` palette, a `drawer`), the Architect Agent adds the matching shadcn primitive *before* the Builder starts on that chunk. **Never hand-roll behavior.**
+
+### How to generate the primitives (two paths — the agent picks whichever works in its environment)
+
+**The shadcn CLI is interactive by default.** `npx shadcn@latest init` prompts for style, base color, CSS variables, aliases, and icon library, and an agent running it inside a non-interactive Bash shell will hang waiting for stdin. That is a real failure mode — it is the single most common way Phase 0 step 6.b goes off the rails. The spec gives you two paths so you never get stuck:
+
+#### Path A — CLI with a pre-committed `components.json` (preferred when it works)
+
+This path uses the shadcn CLI non-interactively by pre-committing `packages/ui/components.json`. Because `components.json` already answers every question the interactive init flow would ask, the CLI can skip straight to adding primitives. Required structure:
+
+```json
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "aliases": {
+    "components": "src/components",
+    "utils": "src/lib/cn",
+    "ui": "src/components/ui",
+    "lib": "src/lib",
+    "hooks": "src/hooks"
+  }
+}
+```
+
+Two important notes about this file:
+
+- **Do NOT include the `iconLibrary` key.** Omitting it forces the operator through the manual icon-swap step (see §3c "post-`shadcn add` cleanup" below) so lucide never ends up in the repo.
+- **Commit this file before running any `shadcn add` call.** If it is missing, the CLI will prompt for every field and the agent will hang.
+
+Then the Architect Agent runs, one primitive at a time, non-interactively:
+
+```bash
+npx shadcn@latest add button --yes --overwrite
+npx shadcn@latest add input --yes --overwrite
+npx shadcn@latest add select --yes --overwrite
+# ...and so on for every primitive in the baseline table above.
+```
+
+`--yes` skips confirmation prompts. `--overwrite` allows a re-run to be idempotent. If the CLI still prompts or errors out (e.g. it cannot resolve a peer dep, or the version of shadcn that happens to be on npm has a regression), switch to Path B immediately instead of fighting the CLI.
+
+#### Path B — Hand-author the primitives from the shadcn docs (always works)
+
+shadcn is fundamentally copy-paste code. Every primitive page at `https://ui.shadcn.com/docs/components/<name>` shows the full source for that primitive. The agent (or operator) can create the file at `packages/ui/src/components/ui/<name>.tsx` and paste the source in, no CLI needed. This path is:
+
+- **100% equivalent** to Path A's output. There is no special magic the CLI adds; it only fetches the same source the docs page shows and drops it in a file.
+- **Always non-interactive.** No shell prompts, no network races, no CLI version drift.
+- **The right fallback** whenever Path A hangs, errors, or the agent does not have reliable network access to the shadcn registry.
+
+When taking Path B, the agent still installs the Radix peer dependency for that primitive (e.g. `pnpm --filter @kds/ui add @radix-ui/react-select` for a `select` primitive). The shadcn docs page lists the exact peer deps near the top.
+
+Both paths produce the same end state: a file at `packages/ui/src/components/ui/<name>.tsx` whose contents are the standard shadcn "new-york" style primitive, ready for the manual post-add cleanup below.
+
+### How to style a shadcn primitive to match Figma
+
+After the primitive file exists on disk (via Path A or Path B), the Builder Agent does the following before consuming it in a domain component:
+
+1. Open the file at `packages/ui/src/components/ui/<name>.tsx`.
+2. Replace every default Tailwind class with the project's design tokens from §7. If Figma specifies `bg-[var(--color-orange-500)]`, that is what the variant uses, not shadcn's default `bg-primary`.
+3. Add the variants Figma specifies (default, hover, focus, disabled, loading, error) to the `cva` call at the top of the file. The variant names should match the Figma variant names 1:1 where possible.
+4. Do **not** delete the Radix primitive imports. Do **not** rewrite the ref forwarding. Do **not** remove the `displayName`. Only touch the className strings and the `cva` variant config.
+5. Run the post-`shadcn add` cleanup (see below) to swap every `lucide-react` import for an import from `packages/ui/src/components/icons/Icons.tsx`. This step is **mandatory** and runs regardless of which path generated the file.
+6. Compose the project's domain components (`BidsTableCard`, `ContractorHeader`, `ComparisonFooter`, etc.) on top of these primitives. A `Button` inside `ComparisonFooter` is an import from `packages/ui/src/components/ui/button`, never a raw `<button className="...">`.
+7. Every chunk that touches an interactive element must show the underlying primitive in its Storybook story (e.g. `ComparisonFooter.stories.tsx` explicitly renders the `Button` primitive in all its variants, in addition to the assembled footer).
+
+### What is forbidden
+
+- ❌ **Hand-rolled `<select>`, `<input type="checkbox">`, or `<button>` with custom styling in the domain components.** Use the shadcn primitive.
+- ❌ **Non-shadcn headless libraries** (Headless UI, Reach UI, Ariakit, etc.) unless the operator has explicit written approval and the reason is logged in the drift report. shadcn is the standard primitive layer.
+- ❌ **Installing `@radix-ui/*` as a direct dependency of a domain component.** Radix comes in via shadcn's generated files. Skipping the shadcn layer loses the token styling and variant API.
+- ❌ **Deleting the `packages/ui/src/components/ui/` folder** and replacing with hand-rolled components. This is exactly the regression §3c exists to prevent.
+- ❌ **Wrapping a shadcn primitive in a wrapper that re-implements its behavior** (e.g. a custom `<Select>` that renders a `<div role="listbox">`). If the primitive doesn't do what you need, extend its `cva` variants, don't replace its behavior.
+
+### Allowed behavior libraries (explicitly permitted)
+
+The following ship behavior, not pixels, and are explicitly allowed under §3c. They are the opposite of the third-party icon libraries forbidden in §3b, because they cannot introduce visual drift:
+
+| Library | Purpose | Notes |
+|---|---|---|
+| `@radix-ui/*` | Accessibility and state primitives | Comes in via shadcn. Do not install directly. |
+| `class-variance-authority` (`cva`) | Variant API | Used inside every shadcn-generated file. |
+| `clsx` + `tailwind-merge` | Conditional class merging | Expose via the project's `cn()` helper in `packages/ui/src/lib/cn.ts`. |
+| `tailwind-variants` | Alternative to `cva` | Only if the team explicitly prefers it over `cva`. Pick one, not both. |
+| `react-aria` / `react-aria-components` | Accessibility primitives | Only when a shadcn primitive does not cover the use case. Log in the drift report. |
+| `cmdk` | Command palette | Pairs with shadcn's `command` primitive. |
+| `vaul` | Drawer | Pairs with shadcn's `drawer` primitive. |
+| `sonner` | Toast notifications | Pairs with shadcn's `sonner` primitive. |
+| `react-hook-form` + `zod` | Form state and validation | Only if the project has real forms. Compose with shadcn `form`. |
+| `date-fns` | Date formatting | For text rendering only, no date-picker UI without a shadcn primitive. |
+
+Any other runtime dependency must be justified against §3b first (does it ship pixels?) before it can be added. If it ships pixels, it is forbidden under §3b. If it ships behavior, it is allowed under §3c, must be pinned to a specific version in `package.json`, and must be reviewed by the Code Reviewer Agent against the §17 code quality bar.
+
+### `lucide-react` is forbidden — everywhere, including inside shadcn primitives
+
+There is **no** carve-out for `lucide-react` or any other third-party icon library. Every icon in the project, including icons that appear inside shadcn primitives (the chevron inside `Select`, the check inside `Checkbox`, the X inside `Dialog`, the caret inside `Accordion`), must come from the project's own icon module at `packages/ui/src/components/icons/Icons.tsx`, which is a single source of truth for every glyph and is swapped for Figma-exported SVGs when the design team delivers the asset bundle.
+
+This rule applies without exception because:
+
+- A lucide chevron and a Figma chevron almost never match. Different stroke width, different corner radius, different terminal shape. The design team catches it at review and the chunk fails verification.
+- Keeping `lucide-react` installed "just for the primitives" pulls a large icon chunk into the bundle that the team cannot trim without ripping it out later. Easier to not install it in the first place.
+- Having two icon modules (lucide for primitives, `Icons.tsx` for domain) creates two places to update when the design team hands over the real asset bundle. One module means one swap.
+
+### Post-`shadcn add` cleanup procedure (MANDATORY)
+
+Because shadcn's generated primitive files ship with `lucide-react` imports by default, every `npx shadcn@latest add <name>` call must be followed by a manual cleanup step **before** the new primitive is committed:
+
+1. Open the generated file under `packages/ui/src/components/ui/<name>.tsx`.
+2. Find every `import { ... } from "lucide-react"` statement.
+3. Replace each imported icon with the matching export from `packages/ui/src/components/icons/Icons.tsx`. If the matching icon doesn't exist yet in `Icons.tsx`, add it there (as a placeholder with `data-pending-asset="true"` until the Figma export lands, per §3b).
+4. Delete the `lucide-react` import entirely.
+5. Run `pnpm typecheck` to confirm the swap is clean.
+6. Grep the whole monorepo for any remaining `lucide-react` import: `grep -r "from ['\"]lucide-react['\"]" packages apps` must return zero matches.
+7. Confirm `lucide-react` is not listed as a dependency in any `package.json`. If it is, run `pnpm --filter <pkg> remove lucide-react`.
+
+This cleanup is part of the Architect Agent's step 6.b in Phase 0 (§6) and is re-run by the Code Reviewer Agent on every PR that adds or regenerates a shadcn primitive.
+
+### Examples — what's allowed and what isn't
+
+- ✅ `packages/ui/src/components/ui/select.tsx` imports `ChevronDownIcon` and `CheckIcon` from `../icons/Icons`.
+- ✅ `packages/ui/src/components/ui/checkbox.tsx` imports `CheckIcon` from `../icons/Icons`.
+- ✅ `packages/ui/src/components/bids-table-card/BidsTableCard.tsx` imports `MapPinIcon`, `ClockIcon`, etc. from `../icons/Icons`.
+- ❌ Any file in any package importing from `lucide-react`, `react-icons`, `heroicons`, `phosphor-icons`, `tabler-icons`, or any other third-party icon set.
+- ❌ `components.json` with `"iconLibrary": "lucide"` — the `iconLibrary` key should be **absent** from `components.json` so operators are forced through the manual swap step.
+- ❌ Leaving `lucide-react` in `package.json` "just in case."
+
+> **The rule:** §3b keeps the pixels honest. §3c keeps the behavior honest. Together they forbid every third-party icon library, whether it lives in a domain component or inside a shadcn primitive.
+
+---
+
 ## 4. The Agent Roster
 
 Each project uses a **team of specialized agents**, not one generalist. Spawn each one with a clear, narrow responsibility. The human operator orchestrates them.
@@ -256,9 +432,9 @@ Each project uses a **team of specialized agents**, not one generalist. Spawn ea
 
 | Agent | Responsibility | Must verify by | When to invoke |
 |---|---|---|---|
-| **Architect Agent** | Decides the project structure, stack versions, folder layout, token strategy, and naming conventions. Runs the §3a connection check and chooses the operating mode. Produces the initial scaffolding plan. | Running `pnpm install`, `pnpm dev`, `pnpm storybook`, `pnpm test`, `pnpm typecheck`, `pnpm build` to confirm every command in §15 actually works on a clean checkout. | **Once** at project kickoff, and again whenever a structural decision is needed. |
+| **Architect Agent** | Decides the project structure, stack versions, folder layout, token strategy, and naming conventions. Runs the §3a connection check and chooses the operating mode. **Runs `npx shadcn@latest init` inside `packages/ui` and generates the §3c baseline primitive set before any chunk begins.** Wires the font import and global resets into the shared `packages/ui/src/styles.css` (not the app-only stylesheet) per §13a.g. Produces the initial scaffolding plan. | Running `pnpm install`, `pnpm dev`, `pnpm storybook`, `pnpm test`, `pnpm typecheck`, `pnpm build` to confirm every command in §15 actually works on a clean checkout. Confirming the shadcn primitive folder `packages/ui/src/components/ui/` is populated with the §3c baseline set. Confirming Storybook renders the same font as the app. | **Once** at project kickoff, and again whenever a structural decision is needed. |
 | **Figma Inspector Agent** | Drives the **Claude Chrome extension** (and optionally MCP / REST API) to open the Figma link in the browser, navigate to each frame/layer, and read the Figma right-hand inspector panel. Extracts variables/tokens, color styles, text styles, spacing, effects, auto-layout settings, and component structure. Produces a structured "design manifest" for each screen and chunk. | Reading at least three leaf elements per chunk and recording the exact hex/font/spacing values, not the wrapper-only summary. The manifest must show the values came from leaves, not eyeballs. | At the start of every screen, and again per chunk. |
-| **Builder Agent** | Implements the React components for one chunk at a time using the design manifest. Wires up tokens, variants, props, and Storybook stories. Uses placeholder icons from the consolidated `Icons.tsx` module if real assets are not yet supplied (per §3b). | Running the dev server and confirming the chunk renders without errors AND that every prop combination in the Storybook story produces a valid render. | Per chunk. Never give it a whole screen at once. |
+| **Builder Agent** | Implements the React components for one chunk at a time using the design manifest. **Composes every interactive element on top of the shadcn primitives generated by the Architect Agent under §3c. Never hand-rolls selects, checkboxes, buttons, dialogs, popovers, dropdowns, tabs, or accordions.** If the chunk needs a primitive that isn't in the baseline set, the Builder stops and asks the Architect Agent to add it via `npx shadcn@latest add <name>` before proceeding. Wires up tokens, variants, props, and Storybook stories. Uses placeholder icons from the consolidated `Icons.tsx` module if real assets are not yet supplied (per §3b). | Running the dev server and confirming the chunk renders without errors AND that every prop combination in the Storybook story produces a valid render. Confirming (via grep or a file listing) that the chunk's domain component imports from `packages/ui/src/components/ui/*` for every interactive element, not from raw HTML primitives. | Per chunk. Never give it a whole screen at once. |
 | **Code Reviewer Agent** | Reviews the Builder's output against §17 (Code Quality Bar). Checks for type safety, reusability, accessibility, dead code, hard-coded values that should be tokens, and adherence to the architecture. Blocks merge if any §17 rule fails. | Running `pnpm typecheck` and `pnpm lint` and reading every diff hunk. Must produce a written checklist showing each §17 rule passing. | After the Builder finishes a chunk, before the Verifier. |
 | **Tester Agent** | Writes unit tests and interaction tests (Vitest + Testing Library, plus Storybook play functions for interactive states). Coverage targets: rendering with default props, every variant, every interactive state, every accessibility-relevant prop. | Running `pnpm test` and confirming every new test passes AND the chunk's coverage measured against §17 targets. | After the Code Reviewer passes a chunk. |
 | **Verifier Agent (Visual QA)** | Uses the **Claude Chrome extension** to open two browser tabs side-by-side: one on the local dev server / Storybook, one on the matching Figma frame. Takes screenshots of both at matching viewport sizes and reports pixel-level diffs (spacing, color, font, radius, shadow, alignment, icon position). Follows the §6a procedure exactly. | Producing a side-by-side image AND a written diff report. The Verifier's word alone is not sufficient — it must produce the artifact. | After the Tester passes a chunk. **This is the final pixel-perfect gate.** |
@@ -312,6 +488,18 @@ You verify the **smallest unit first**, then assemble upward. A screen is only "
    - Proposes the project stack (latest compatible versions) and folder structure.
    - Defines the **design token strategy** — how Figma variables will map into the codebase (names, casing, theme structure). This mapping must be **1:1 with Figma variable names** so the code stays traceable.
 5. The human operator reviews and approves the plan **before** any code is written.
+6. **Only after approval**, the Architect Agent runs the scaffolding steps below in this exact order. None of these are optional, and none of them can be deferred to "after the first chunk."
+   - a. `pnpm install` in the monorepo root.
+   - b. **Initialize shadcn per §3c using the two-path procedure.** First commit `packages/ui/components.json` with the exact structure shown in §3c (no `iconLibrary` key). Then **try Path A first**: run `npx shadcn@latest add <primitive> --yes --overwrite` for every primitive in the §3c baseline set (`button`, `input`, `textarea`, `select`, `checkbox`, `radio-group`, `switch`, `dialog`, `popover`, `dropdown-menu`, `tooltip`, `tabs`, `accordion`, `card`, `badge`, `separator`, `label`, `sonner`). **If the CLI hangs on any interactive prompt, errors out, or cannot resolve a dependency, immediately switch to Path B** (hand-author by copy-pasting each primitive's source from `https://ui.shadcn.com/docs/components/<name>` and installing the Radix peer deps manually). Do not spend more than one or two retries trying to fight the CLI — Path B always works and is 100% equivalent. Confirm `packages/ui/src/components/ui/` is populated and passes `pnpm typecheck`. **No chunk begins until this folder exists, every primitive has had its lucide imports manually swapped for `Icons.tsx` imports per §3c's post-add cleanup, and `pnpm typecheck` passes.**
+   - c. **Wire the font and global resets into the shared stylesheet per §13a.g.** The `@import` for the brand font and all `html / body / #root` resets live in `packages/ui/src/styles.css`, not in `apps/web/src/app.css`. Confirm both Storybook's `.storybook/preview.ts` and the app's entry point import from this one file. Run `pnpm dev` and `pnpm storybook` in parallel and eyeball-confirm they render in the same font.
+   - d. **Wire the Tailwind v4 `@source` directive into the same stylesheet that imports `tailwindcss`, per §13a.e.** If `packages/ui/src/styles.css` contains `@import "tailwindcss"` (the canonical setup), then `@source "./components/**/*.{ts,tsx}"` must live in that same file. Putting it in `apps/web/src/app.css` looks correct but silently drops every ui-package utility class. **Verify the wiring by running `pnpm build` and grepping the built CSS for a known ui-package color** (e.g. `grep -c "#F97316" apps/web/dist/assets/index-*.css`). If the count is zero, the `@source` is in the wrong file and the bundle is broken.
+   - e. **Wire the design tokens into `@theme { ... }` in `packages/ui/src/styles.css`** 1:1 with the Figma variable names from the kickoff bundle (§15 item 9). No invented aliases, no renaming.
+   - f. **Create the drift report** at repo root (`DRIFT_REPORT.md`) from the §13 template with no chunks listed yet.
+   - g. **Install changesets per §16a.** Run `pnpm add -Dw @changesets/cli && pnpm changeset init`, then edit `.changeset/config.json` to set `"privatePackages": { "version": true, "tag": true }` and remove any publish target. Add `changeset` and `changeset:version` scripts to the root `package.json`.
+   - h. Run `pnpm typecheck && pnpm test && pnpm build && pnpm build-storybook` on the empty baseline to confirm every command in §15 works on a clean checkout. Fix any setup errors **before** handing off to the Builder Agent.
+   - i. Report to the operator: "shadcn baseline populated, fonts wired in shared stylesheet, `@source` directive verified via CSS grep, tokens in `@theme`, drift report initialized, changesets configured, all pnpm commands passing. Ready for chunk 1."
+
+> **The rule:** steps 6.b, 6.c, and 6.d are the three that protect against the Phase 1 failures from the Comparison Components run — hand-rolled primitives, Storybook/app font mismatch, and the silent `@source` wiring bug that drops ui-package utilities from the CSS bundle. If the Architect Agent skips any of them, the project re-creates those bugs on day one and nobody notices until a reviewer opens Storybook and sees components in system sans with half their colors missing.
 
 ### Phase 1 — Per Screen
 
@@ -546,6 +734,8 @@ A chunk or screen is **only** "done" when **all** of these are true:
 - [ ] The Code Reviewer Agent has no outstanding blocking feedback.
 - [ ] The Tester Agent's tests cover the chunk and all pass.
 - [ ] The chunk has a Storybook story showing all variants/states (this is the **review surface** required by §2.4).
+- [ ] **Every interactive element in the chunk is composed on top of a shadcn primitive from `packages/ui/src/components/ui/*` per §3c.** No hand-rolled `<select>`, `<input type="checkbox">`, `<button className="...">`, or custom modal wrappers. Verified by grepping the chunk's imports and confirming each interactive element routes through the primitive layer.
+- [ ] **Storybook and the deployed app render the chunk in the same font, from the same shared stylesheet (`packages/ui/src/styles.css`) per §13a.g and §14 rule 5.** If Storybook shows system sans while the app shows Inter (or the brand font), the chunk fails this gate until the font import and global resets are moved into the shared stylesheet.
 - [ ] The chunk renders identically on the **deployed Vercel preview**, not just locally.
 
 If any box is unchecked, the chunk is not done. No exceptions.
@@ -721,14 +911,57 @@ Figma component variant sets are drawn with a 1px dashed `#8A38F5` border. **Thi
 ### d) Different chunks have different palettes
 Don't assume the colors you read on chunk 1 apply to chunk 2. The Comparison Components frame uses different blues in different chunks (`#2563EB` blue-600 in some places, `#3B82F6` blue-500 in others) and different oranges (`#F97316` for the brand and selection, `#F59E0B` for the questions badge accent). Re-run the palette read for every chunk.
 
-### e) Tailwind v4 in a monorepo needs `@source` to scan workspace packages
-If your design system lives in `packages/ui` and your screen lives in `apps/web`, Tailwind v4 will only scan the app's own source by default. Utility classes used inside the design-system package will be missing from the bundle and the components will render unstyled. Add an explicit `@source "../../../packages/ui/src/**/*.{ts,tsx}"` directive to the app's CSS file. This was the single biggest "everything is broken" failure during the first build.
+### e) Tailwind v4 in a monorepo needs `@source` to scan workspace packages — and `@source` must live in the same stylesheet as `@import "tailwindcss"`
+If your design system lives in `packages/ui` and your screen lives in `apps/web`, Tailwind v4 will only scan the app's own source by default. Utility classes used inside the design-system package will be missing from the bundle and the components will render unstyled. You must add an explicit `@source` directive pointing at the ui package source.
+
+**The non-obvious half of this rule:** Tailwind v4 only honors `@source` directives that live in the **same stylesheet** as `@import "tailwindcss"`. If the shared package stylesheet is the one that imports `tailwindcss` (which it should be, per §13a.g, so that Storybook and the app share a single stylesheet), then the `@source` directive must live in `packages/ui/src/styles.css` too, *not* in `apps/web/src/app.css`. Putting it in the wrong file looks correct on inspection, compiles without errors, and silently produces a CSS bundle missing every ui-package utility class. The Comparison Components build hit this exact failure and the CSS bundle shrank from 23 KB to 8.6 KB before the operator noticed the ui-package colors were missing.
+
+Concretely, the canonical wiring is:
+
+```css
+/* packages/ui/src/styles.css — the ONE shared stylesheet */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+/* This directive MUST live in this file, not in the app's app.css. */
+@source "./components/**/*.{ts,tsx}";
+
+@theme { /* design tokens */ }
+
+html, body, #root { /* global resets */ }
+```
+
+```css
+/* apps/web/src/app.css — app-only chrome, nothing Tailwind-related */
+html, body, #root {
+  background: #444444;   /* assembled-screen background only */
+  color: white;
+}
+```
+
+```ts
+// apps/web/src/main.tsx — load the shared stylesheet FIRST, then the app's own.
+import "@kds/ui/styles.css";
+import "./app.css";
+```
+
+The Architect Agent verifies this in step 0 of Phase 0 by running `pnpm build` and grepping the emitted CSS for a known ui-package color (e.g. `#F97316`). If the color is missing, the wiring is wrong — almost always because `@source` landed in the wrong file.
 
 ### f) The screen container width matters
 A `w-fit` flex container will be as wide as its widest child. If chunk A is 1184px and chunk B is 1472px, the container is 1472 and chunk A looks left-aligned with empty space on the right. Decide up front whether chunks should be center-aligned in a fixed-width container or stretched, and stick to it. The Figma frame is 2969px wide; the showcase chunks themselves range from 928 to 1472. Pick a container width that accommodates the largest chunk without horizontal scroll on a 1440-wide laptop.
 
-### g) Fonts must be loaded from chunk 1, not at the end
+### g) Fonts must be loaded from chunk 1, not at the end — AND from the shared package stylesheet
 Loading Inter (or the brand font) in step 0 of the scaffolding means every text size you tune in chunk 1 is correct. Loading it after chunk 13 means every text size you tuned was wrong because `ui-sans-serif` has different metrics, and now you have to re-tune everything.
+
+There is a second, sneakier half to this rule: **the font must be loaded from `packages/ui/src/styles.css` (the shared package stylesheet), not from `apps/web/src/app.css` (the app-only stylesheet).** Storybook's `.storybook/preview.ts` imports the shared package stylesheet, and so does the app. If the font only lives in `app.css`, Storybook silently falls back to system sans and the "review surface" (§14) disagrees with the deployed Vercel app for no obvious reason. The design team opens Storybook, sees components in system sans, and reports visual drift that doesn't actually exist in production. This is exactly what happened in the Comparison Components run.
+
+The same rule applies to global resets (`html, body, #root` margin/padding, `font-family`, `-webkit-font-smoothing`, `font-feature-settings`). They live in the shared stylesheet so every consumer, Storybook and the app alike, renders from one source of truth. The Architect Agent is responsible for wiring this in step 0 of scaffolding per §4.
+
+Additional font-loading details worth getting right the first time:
+
+- **Import order matters.** `@import url("https://fonts.googleapis.com/...")` must be the very first statement in the CSS file, before `@import "tailwindcss"` and before any rule blocks. Otherwise the build emits a `@import rules must precede all rules` warning and some bundlers drop the import entirely.
+- **Self-hosting beats the Google Fonts CDN for production.** Ship WOFF2 files under `packages/ui/src/assets/fonts/` and load them via `@font-face`. This removes the runtime dependency on a third-party CDN, eliminates the `@import` order warning, and makes the font bundle reproducible.
+- **Confirm the font family name against Figma text styles before you lock it in.** "Looks like Inter" is not the same as "is Inter." Ask the design team to open a text style in Figma and read the font family name off the right-hand inspector. If it's a brand sans that visually resembles Inter, the build is silently drifting until the real font files land.
 
 ### h) The Claude Chrome extension's screenshot tool sometimes lags behind scroll
 After programmatically scrolling the page (`window.scrollTo` or `scroll_to` ref), the next `screenshot` call may capture the *previous* viewport position. Mitigation: after scroll, verify position via `javascript_tool` reading `window.scrollY` and the target element's `getBoundingClientRect()`, then retry the screenshot if the position is wrong. Don't trust a single screenshot to confirm a section is rendering — always cross-check with a DOM measurement.
@@ -755,8 +988,10 @@ Per §2.4, Storybook is the canonical review surface for every component before 
 2. **One sub-story per visual variant.** If the Figma component has 5 variants, the story has 5 named sub-stories. Do not collapse variants into a single story with a `Controls` knob — reviewers should see all variants on one page without clicking.
 3. **One sub-story per interactive state** that the design specifies (default, hover, focus, active, disabled, loading, error). Use Storybook's `parameters.pseudo` or interaction tests to force the state where needed.
 4. **Background = the real Figma frame background.** If the screen uses `#444444`, the Storybook canvas background must match — otherwise reviewers compare a component on white-Storybook against a component on dark-Figma and see drift that does not exist.
-5. **Storybook must be deployable.** `pnpm build-storybook` must produce a static bundle that the Release Agent can ship to Vercel for the design team to review. This is what makes the review surface "shareable" rather than "I have to be on the dev's laptop."
-6. **No Storybook entry = no sign-off.** A chunk whose component does not appear in Storybook fails §2.4 and cannot be marked done, even if it renders correctly inside the screen route.
+5. **Storybook and the deployed app must load the exact same global stylesheet.** The font import, global resets, `@theme` tokens, and any base element styles all live in `packages/ui/src/styles.css`, and both `.storybook/preview.ts` and the app's entry point import from that one file. If the font or the resets only exist in `apps/web/src/app.css`, Storybook falls back to system sans and the review surface disagrees with the deployed Vercel app for no obvious reason. The Architect Agent wires this in step 0 of scaffolding. See §13a.g for the full "font parity" rationale.
+6. **Every shadcn primitive from §3c has its own story file.** Independent of the domain components that compose on top of them, `packages/ui/src/components/ui/button.stories.tsx`, `select.stories.tsx`, `checkbox.stories.tsx`, etc. each render the primitive in every variant and state that Figma specifies. This makes the primitive layer itself reviewable in isolation, which is the whole point of §3c.
+7. **Storybook must be deployable.** `pnpm build-storybook` must produce a static bundle that the Release Agent can ship to Vercel for the design team to review. This is what makes the review surface "shareable" rather than "I have to be on the dev's laptop."
+8. **No Storybook entry = no sign-off.** A chunk whose component does not appear in Storybook fails §2.4 and cannot be marked done, even if it renders correctly inside the screen route.
 
 ---
 
@@ -843,6 +1078,52 @@ When kicking off a project with this spec, the team lead should also share:
 
 ---
 
+## 16a. Versioning & Release Discipline
+
+For a design system consumed by a single app inside the same monorepo (the default setup for projects built from this spec), **the commit SHA is the version**. `@kds/ui` is referenced as `workspace:*` and ships alongside the app in the same commit. No npm publish, no registry, no scoped packages, no CI publish tokens.
+
+The moment a second consumer repo appears, or the design team starts asking "what version are we on?", the project adopts **changesets** in no-publish mode. This gives the team a changelog and a clean tag history without the overhead of publishing to a registry.
+
+### Setup (one-time)
+
+1. Install: `pnpm add -Dw @changesets/cli && pnpm changeset init`.
+2. Configure `.changeset/config.json` with `"access": "restricted"`, `"baseBranch": "main"`, and **no** publish target. Leave `"privatePackages": { "version": true, "tag": true }` so the internal `@kds/ui` package gets versioned without being published.
+3. Add a short contributor note in the repo README explaining how to add a changeset (see below).
+4. Do **not** configure an npm or GitHub Packages registry unless the operator explicitly asks for one. The whole point is to skip that overhead.
+
+### Per-PR workflow
+
+1. Every PR that changes a component, a design token, a public API, or a Storybook story adds a changeset file via `pnpm changeset`.
+2. The CLI prompts for a semver bump (`patch`, `minor`, or `major`) and a one-or-two-sentence summary of the change. The summary ends up in `CHANGELOG.md`, so write it for a human reader, not for `git log`.
+3. The changeset file (`.changeset/<random-name>.md`) is committed alongside the code change.
+4. PRs that change documentation, refactor internals, or fix CI do **not** need a changeset. Use `pnpm changeset --empty` if the repo's CI enforces "every PR has a changeset."
+
+### Release workflow
+
+1. When the team wants to cut a release, run `pnpm changeset version`. This consumes every pending changeset, writes `CHANGELOG.md`, bumps `packages/ui/package.json` and `apps/web/package.json` as appropriate, and deletes the consumed changesets.
+2. Commit the result as `chore: release v<version>`.
+3. Tag the commit: `git tag v<version> && git push --tags`.
+4. Create a GitHub Release from the tag. Paste the relevant `CHANGELOG.md` section as the release body.
+5. Optional: attach the static Storybook build (`pnpm build-storybook`) as a release asset so the design team can download a snapshot of the review surface at that version.
+
+### What this gives the team
+
+- A single source of truth for "what changed between v1.2.0 and v1.3.0."
+- An automated `CHANGELOG.md` with no hand-maintained edits.
+- A clean tag history on GitHub without any npm publish overhead.
+- The option to flip the publish switch later if the team ever wants npm, GitHub Packages, or JSR. Zero migration needed, just add a publish target to `.changeset/config.json` and run `pnpm changeset publish`.
+
+### What is forbidden
+
+- ❌ **Hand-maintained `CHANGELOG.md` entries.** Use changesets or don't have a changelog. A hand-maintained changelog drifts within two weeks.
+- ❌ **Version bumps in `package.json` without a matching changeset.** The changeset is the canonical record of intent.
+- ❌ **Force-pushing over tags** or rewriting published tag history. Tags are immutable once pushed.
+- ❌ **Publishing to npm without written operator approval.** Per §16, every outbound deploy requires explicit permission. Publishing a package to a public registry is an outbound deploy and falls under the same rule.
+
+Versioning is **not required to ship the first build**. The first build can live entirely on `workspace:*` references with no tags at all. Versioning becomes mandatory the moment the design system is shared outside the monorepo, or the moment the design team needs to point at a specific version. The Architect Agent flags this as a follow-up in the drift report for the operator to action when the trigger condition hits.
+
+---
+
 ## 17. Code Quality Bar
 
 The Code Reviewer Agent enforces these rules. A chunk that fails any rule is rejected and sent back to the Builder. There are no warnings — only pass or fail.
@@ -862,6 +1143,12 @@ The Code Reviewer Agent enforces these rules. A chunk that fails any rule is rej
 - **Slots and children are documented.** If the component takes `children`, the JSDoc says what shape of children is expected.
 - **No `forwardRef` unless the component genuinely needs to expose a ref.** Don't wrap everything just in case.
 - **Token references, not hard-coded hex values.** Per §3b, every color comes from `@theme` CSS variables or Tailwind classes. The only inline hex values allowed are values that came directly from the Figma inspector and are commented as such.
+- **Every interactive element composes on a shadcn primitive from §3c.** No hand-rolled `<select>`, `<input type="checkbox">`, `<button className="...">`, custom dialog wrappers, or custom dropdown menus in the domain components. Import from `packages/ui/src/components/ui/*` and style via the primitive's `cva` variants. The Reviewer greps the chunk's imports to confirm this.
+- **Extract shared helpers the second time a pattern appears.** If two domain components render the same `<icon /> <text />` row, pull an `IconText` helper. If two components render a 5-star rating, pull a `StarRating` helper. If two components use the same blue bold section heading, pull a `SectionTitle` helper. Small shared components live in their own folder under `packages/ui/src/components/<kebab-case>/`, get their own Storybook story, and are exported from the barrel in `packages/ui/src/index.ts`. "Copy-paste once is fine, copy-paste twice means extract" is the rule. The Comparison Components build shipped with four such shared helpers (`StarRating`, `IconText`, `SectionTitle`, `BrightBuildLogo`) that each replaced 2+ duplicated implementations and shrank domain components by 30–50%.
+- **No inline SVG icon definitions inside domain components.** Every glyph routes through `packages/ui/src/components/icons/Icons.tsx`. If a chunk needs a glyph that is not in `Icons.tsx`, the operator adds it there (as a placeholder with `data-pending-asset="true"` until the Figma export lands) rather than inlining an `<svg>` blob in the chunk file. Duplicated inline `<svg>` definitions across multiple chunks are a hard-reject at review. The Comparison Components build rejected a `ContractorHeader` that defined its own `StarIcon` and `MoreIcon` when those glyphs already existed in `Icons.tsx`; every such duplication is the same mistake.
+- **No inline logo / raster placeholder definitions inside domain components.** A 50-line hand-crafted SVG for a pending contractor logo lives in `packages/ui/src/components/placeholder-logo/<Name>Logo.tsx` with `data-pending-asset="true"`, not inside the consuming domain component. This is the same "extract on second use" rule applied to logos.
+- **File length cap (reuse-enforcing).** A domain component file over 250 lines is almost always hiding an extraction opportunity. The Reviewer checks the file length and, if it is over 250 lines, identifies at least one inline helper or pattern that should be extracted before accepting the chunk. The hard cap from §17 D is still 300 lines.
+- **Fonts and global resets live in the shared package stylesheet**, not the app-only stylesheet. Per §13a.g, the `@import` for the brand font and all `html / body / #root` resets live in `packages/ui/src/styles.css`. If the chunk introduces any new global style, it goes in the shared file.
 
 ### C. Test coverage
 - **One Vitest file per component**, named `<Component>.test.tsx`, in the same folder as the component.
@@ -913,6 +1200,12 @@ The Code Reviewer Agent must produce this checklist as a written artifact for ev
 - [ ] All customization via props
 - [ ] No HOCs / no unnecessary `forwardRef`
 - [ ] Token references, no eyeballed hex
+- [ ] Every interactive element composes on a §3c shadcn primitive (grep-verified: imports come from `packages/ui/src/components/ui/*`, not raw HTML)
+- [ ] Fonts and global resets live in `packages/ui/src/styles.css`, not `apps/web/src/app.css` (§13a.g)
+- [ ] Storybook and the dev server render the chunk in the same font (visual-confirmed in two browser tabs)
+- [ ] Tailwind `@source` directive lives in the same stylesheet as `@import "tailwindcss"` (§13a.e). Grep-verified: the built CSS contains at least one known ui-package color (e.g. `grep -c "#F97316" apps/web/dist/assets/index-*.css` returns > 0).
+- [ ] **Zero `lucide-react` imports anywhere in the monorepo** (§3c). Grep-verified: `grep -r "from ['\"]lucide-react['\"]" packages apps` returns zero matches. Same for every other third-party icon library (`react-icons`, `heroicons`, `phosphor-icons`, `tabler-icons`, etc.). Every icon routes through `packages/ui/src/components/icons/Icons.tsx`.
+- [ ] `packages/ui/components.json` does **not** contain an `iconLibrary` key (so future `shadcn add` calls force the manual swap per §3c).
 
 ### C. Test coverage
 - [ ] Test file present
@@ -970,6 +1263,156 @@ If all 4 gates pass at the screen level, the project is shippable. If any fail, 
 
 ---
 
+## 19. Migrating an existing project to this spec
+
+This section is for teams that already have a repo built against an **earlier version** of this spec and want to bring it up to the current rules without re-scaffolding from scratch. Phase 0 (§6) assumes you are starting fresh; this section is the retrofit path.
+
+You do **not** need to delete your repo, re-scaffold, or re-build any completed chunks. The migration is a series of targeted file changes that can be applied incrementally, tested after each one, and shipped independently.
+
+### 19.1 Confirm the symptoms
+
+Run this quick audit on the existing repo to see which fixes apply to you. If any of the checks fail, the matching step below needs to run.
+
+| Check | Command | Fail condition |
+|---|---|---|
+| a. Font parity | Open `pnpm dev` and `pnpm storybook` in two browser tabs. Compare the rendered font of any component with visible text. | Storybook shows system sans while the app shows Inter (or the brand font). |
+| b. `@source` wiring | `pnpm build && grep -c "#F97316" apps/web/dist/assets/index-*.css` (or any other known ui-package brand color). | Returns `0`. |
+| c. shadcn primitive layer | `ls packages/ui/src/components/ui 2>/dev/null` | Directory does not exist, or exists but has fewer than the §3c baseline primitives. |
+| d. Hand-rolled interactive elements | `grep -rn "input type=\"checkbox\"\\|<select" packages/ui/src/components --exclude-dir=ui` | Any matches outside `packages/ui/src/components/ui/`. |
+| e. `lucide-react` in the tree | `grep -rn "from ['\"]lucide-react['\"]" packages apps` | Any matches. |
+| f. Duplicated inline icon or logo SVGs | `grep -rn "<svg " packages/ui/src/components --exclude-dir=icons --exclude-dir=ui --exclude-dir=chart --exclude-dir=segmented-bar` | Any matches outside the allowlisted folders (raw SVG is only allowed in `icons/`, the shadcn `ui/` layer, and the `chart`/`segmented-bar` primitives that *are* SVGs). |
+| g. Changesets | `ls .changeset/config.json 2>/dev/null` | File does not exist. |
+
+Write down which checks failed. Each failed check maps to exactly one step below.
+
+### 19.2 Migration steps (apply only the ones whose check failed)
+
+Run these in order — the order matters because later steps build on earlier ones. After each step, run `pnpm typecheck && pnpm test && pnpm build` and confirm the repo is still green before moving to the next. If a step breaks the build, fix it before continuing rather than stacking more changes on top of a broken tree.
+
+#### Step 1 — Font parity (if check 19.1.a failed)
+
+Goal: both Storybook and the deployed app load the brand font from one shared stylesheet.
+
+1. Open `packages/ui/src/styles.css`. Move the `@import url("https://fonts.googleapis.com/...")` line (or your brand-font `@font-face` block) to the **very top** of the file, before `@import "tailwindcss"`. Also move the global `html, body, #root { font-family: ...; ... }` reset block into this file.
+2. Open `apps/web/src/app.css`. Remove the `@import url(...)` for the font and remove the `font-family` / `-webkit-font-smoothing` / `font-feature-settings` lines from the global resets. Leave app-only chrome (screen background color, etc.).
+3. Open `apps/web/src/main.tsx`. Confirm it imports `@kds/ui/styles.css` **before** `./app.css`. If not, reorder the imports.
+4. Open `packages/ui/.storybook/preview.ts`. Confirm it imports `../src/styles.css`. If not, add the import.
+5. Re-run `pnpm dev` and `pnpm storybook` in two browser tabs. The rendered font must match.
+
+See §13a.g for the full rationale.
+
+#### Step 2 — Tailwind `@source` wiring (if check 19.1.b failed)
+
+Goal: Tailwind v4 scans the ui package source files so every utility class used in the design system ends up in the CSS bundle.
+
+1. Open `packages/ui/src/styles.css`. Add `@source "./components/**/*.{ts,tsx}";` immediately after `@import "tailwindcss";` (and after the font import).
+2. Open `apps/web/src/app.css`. Remove any existing `@source` directive — it will not be honored there because Tailwind v4 only reads `@source` from the stylesheet that contains `@import "tailwindcss"`.
+3. Run `pnpm build && grep -c "#F97316" apps/web/dist/assets/index-*.css` (use any known ui-package brand color). The count must be > 0. If it is `0`, the directive is still in the wrong place — see §13a.e for the full explanation.
+
+#### Step 3 — Install the shadcn primitive layer (if check 19.1.c failed)
+
+Goal: create `packages/ui/src/components/ui/` with the §3c baseline primitive set.
+
+1. Commit `packages/ui/components.json` with the exact structure shown in §3c Path A. **Do not include the `iconLibrary` key.**
+2. Install the Radix peer deps and `class-variance-authority` in the ui package:
+
+   ```bash
+   pnpm --filter @kds/ui add class-variance-authority \
+     @radix-ui/react-slot \
+     @radix-ui/react-select \
+     @radix-ui/react-checkbox \
+     @radix-ui/react-collapsible \
+     @radix-ui/react-label \
+     @radix-ui/react-separator \
+     @radix-ui/react-dialog
+   ```
+
+   Add more `@radix-ui/react-*` packages as the baseline set grows.
+3. Generate the baseline primitives using §3c's two-path procedure. Try Path A first (`npx shadcn@latest add <name> --yes --overwrite`). If the CLI hangs or errors, switch to Path B (hand-author from `https://ui.shadcn.com/docs/components/<name>`). Do both paths agnostically — they produce equivalent files.
+4. For **every** generated file, run the post-`shadcn add` cleanup from §3c: swap every `lucide-react` import for an import from `packages/ui/src/components/icons/Icons.tsx`. Do not skip this — if you leave lucide imports in, Step 5 will not catch them automatically.
+5. Add `packages/ui/src/components/ui/index.ts` that re-exports every primitive, and wire it into `packages/ui/src/index.ts`.
+6. Add one `*.stories.tsx` per primitive under `packages/ui/src/components/ui/`. This is required by §14 rule 6 before the Reviewer can accept any chunk that composes on the primitive.
+7. Run `pnpm typecheck && pnpm test && pnpm build-storybook`. Fix any errors before Step 4.
+
+#### Step 4 — Rewire hand-rolled interactive elements onto the primitives (if check 19.1.d failed)
+
+Goal: every domain component in the repo routes its interactive elements through `packages/ui/src/components/ui/*` instead of raw HTML.
+
+Do this **one domain component at a time**. Do not try to rewire everything in one commit.
+
+1. Pick the simplest domain component that has a hand-rolled interactive element (usually the footer or a button helper).
+2. Replace the raw `<button className="...">`, `<select>`, `<input type="checkbox">`, etc. with the matching shadcn primitive (`Button`, `Select`, `Checkbox`, etc.).
+3. Pass the styling through the primitive's `cva` variants or via the `className` prop using the same tokens that were on the raw element.
+4. Run `pnpm typecheck && pnpm test` and confirm no regressions.
+5. Open the component's Storybook story. Confirm it still renders all its variants and states.
+6. Commit the rewire as a small focused change.
+7. Pick the next domain component and repeat. Expect to do one component per commit. Typical order from easiest to hardest: `Footer` → `PageFilters` → `BidsTableCard` → `BlockContainer` → `ContractorHeader`.
+
+After every component is rewired, re-run check 19.1.d. It must return zero matches.
+
+#### Step 5 — Remove `lucide-react` entirely (if check 19.1.e failed)
+
+Goal: zero `lucide-react` imports anywhere in the monorepo.
+
+1. Run `grep -rn "from ['\"]lucide-react['\"]" packages apps` and list every file that still imports from lucide.
+2. For each listed file, replace every lucide icon with the matching icon from `packages/ui/src/components/icons/Icons.tsx`. If the matching icon does not exist yet in `Icons.tsx`, add it there (as a placeholder with `data-pending-asset="true"` until the Figma export lands).
+3. Uninstall the dependency: `pnpm --filter @kds/ui remove lucide-react` (and from any other package that has it).
+4. Confirm `grep -rn "from ['\"]lucide-react['\"]" packages apps` returns zero matches.
+5. Confirm `lucide-react` is absent from every `package.json` in the monorepo.
+6. Run `pnpm typecheck && pnpm test && pnpm build`. All green.
+
+See §3c "lucide-react is forbidden — everywhere" for the full rule.
+
+#### Step 6 — Extract shared helpers for duplicated patterns (if check 19.1.f failed)
+
+Goal: eliminate inline icon and logo SVGs, and consolidate repeated patterns into reusable components.
+
+1. Run check 19.1.f and list every domain component that has an inline `<svg>` block.
+2. For each inline SVG: if the glyph already exists in `packages/ui/src/components/icons/Icons.tsx`, replace the inline block with an import from `Icons.tsx`. If it doesn't exist, add it there first (placeholder with `data-pending-asset="true"`), then import it.
+3. Look for patterns that appear in more than one domain component. The usual suspects are: 5-star ratings (read-only + interactive), `<icon /> <text />` rows, blue bold section titles, raster logo placeholders. Extract each into its own folder under `packages/ui/src/components/<kebab-case>/` with one file, one story, and one export from `packages/ui/src/index.ts`.
+4. Refactor the consumers of each duplicated pattern to import from the new shared helper. Do one pattern at a time so diffs stay reviewable.
+5. Re-run check 19.1.f. It must return zero matches outside the allowlisted folders.
+
+See §17 B's "extract shared helpers the second time a pattern appears" rule for the full policy.
+
+#### Step 7 — Install changesets (if check 19.1.g failed)
+
+Goal: a `.changeset/config.json` file exists, configured for no-publish mode.
+
+1. Run `pnpm add -Dw @changesets/cli && pnpm changeset init`.
+2. Edit `.changeset/config.json` to add `"privatePackages": { "version": true, "tag": true }` and confirm there is no `publish` target. See §16a for the exact structure.
+3. Add two root `package.json` scripts: `"changeset": "changeset"` and `"changeset:version": "changeset version"`.
+4. Run `pnpm changeset --empty` once to confirm the CLI works end to end.
+
+### 19.3 Re-verify against the spec after migration
+
+After every failed check from §19.1 has been addressed, re-run the full verification pass:
+
+1. `pnpm typecheck` — clean.
+2. `pnpm test` — all existing tests pass, nothing regressed during the rewire.
+3. `pnpm build` — clean build.
+4. `pnpm build-storybook` — clean Storybook build.
+5. `grep -c "#F97316" apps/web/dist/assets/index-*.css` — returns > 0.
+6. `grep -rn "from ['\"]lucide-react['\"]" packages apps` — returns zero.
+7. `grep -rn "<select\\|<input type=\"checkbox\"" packages/ui/src/components --exclude-dir=ui` — returns zero.
+8. Open `pnpm dev` and `pnpm storybook` in two browser tabs. The rendered font, colors, and components must match pixel-for-pixel.
+9. Run the §18 Per-chunk Acceptance Gates against **every existing chunk**, not just the new work. Any chunk that fails a gate goes back to the Builder.
+10. Add a row to `DRIFT_REPORT.md` noting the migration date and which §19.1 checks were addressed.
+
+If all ten pass, the existing project is now spec-compliant and can continue in Phase 1 (§6) for any remaining screens using the current spec instead of the older version it was scaffolded against.
+
+### 19.4 Migration anti-patterns (do not do these)
+
+- ❌ **Re-scaffold the repo from scratch and copy-paste the existing code over.** Phase 0 is for new projects, not migration. Use this section.
+- ❌ **Apply all seven steps in one commit.** The point of migrating step by step is to keep the tree green between each step so you can bisect if something breaks.
+- ❌ **Skip the post-`shadcn add` lucide cleanup.** If you leave lucide imports in, Step 5 will look like it passed (fewer matches) but the codebase will still have them. Always run the cleanup as part of Step 3.
+- ❌ **Rewire every domain component in a single giant diff.** Do one per commit. Giant rewire PRs are unreviewable and hide regressions.
+- ❌ **Update the spec version the project is tracking before finishing the migration.** If the project's README says "built against spec version X," only bump that reference after §19.3's ten-check verification pass.
+
+> **The rule:** a migrated project should be byte-for-byte indistinguishable from a project that was scaffolded fresh against the current spec. If there is any visible difference between a migrated chunk and the same chunk scaffolded from scratch, the migration is not done.
+
+---
+
 *End of spec. Hand this file to any team member and they should be able to:*
 
 1. *Wire up all three tools — Claude Code, the Claude Chrome extension, the Figma MCP server, AND the Figma REST API — and run the §3a connection check to confirm mode D (the default).*
@@ -977,5 +1420,9 @@ If all 4 gates pass at the screen level, the project is shippable. If any fail, 
 3. *Drive every chunk through the §6a pixel-perfect loop.*
 4. *Enforce the §17 code quality bar and the §18 per-chunk acceptance gates.*
 5. *Deliver a pixel-perfect, tested, deployed React build with a complete drift report at the end.*
+
+*Two entry points exist:*
+- *For **new projects**, start at §6 Phase 0 and run the scaffolding sequence.*
+- *For **projects already built against an earlier version of this spec**, start at §19 and follow the migration steps.*
 
 *The four client acceptance criteria from §2 are the contract. Everything else in this spec is the procedure that keeps that contract.*
