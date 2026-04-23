@@ -131,10 +131,10 @@ export function SegmentedBar({
         {ticks.map((t) => (
           <div
             key={`${t.value}-${t.label}`}
-            className="absolute -translate-x-1/2 text-center"
-            style={{ left: `${pct(t.value, min, max)}%`, color: "#D1D5DB" }}
+            className="absolute -translate-x-1/2 text-center text-input"
+            style={{ left: `${pct(t.value, min, max)}%` }}
           >
-            <span className="mb-0.5 block h-1 w-px bg-[#D1D5DB] mx-auto" />
+            <span className="mb-0.5 block h-1 w-px bg-input mx-auto" />
             {t.label}
           </div>
         ))}

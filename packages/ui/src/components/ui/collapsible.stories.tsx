@@ -16,16 +16,16 @@ type Story = StoryObj;
 
 export const Default: Story = {
   render: () => (
-    <Collapsible defaultOpen className="w-[400px] rounded-md border border-[#E5E7EB] bg-white">
+    <Collapsible defaultOpen className="w-[400px] rounded-md border border-border bg-card">
       <div className="flex items-center justify-between px-4 py-3">
-        <span className="text-base font-semibold text-[#3B82F6]">Pricing</span>
+        <span className="text-base font-semibold text-accent">Pricing</span>
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="sm">
             Toggle
           </Button>
         </CollapsibleTrigger>
       </div>
-      <CollapsibleContent className="border-t border-[#E5E7EB] px-4 py-3 text-sm text-[#374151]">
+      <CollapsibleContent className="border-t border-border px-4 py-3 text-sm text-foreground">
         Collapsible body content. Replace with any block children.
       </CollapsibleContent>
     </Collapsible>

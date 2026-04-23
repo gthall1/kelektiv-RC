@@ -5,31 +5,77 @@
    inside the design-system package. This directive MUST live in the
    same stylesheet as `@import "tailwindcss"`, otherwise Tailwind v4
    skips it and any consumer app ships a CSS bundle missing the
-   ui-package utilities. */
+   ui-package utilities. See FIGMA_TO_REACT_SPEC.md §13a.e. */
 @source "./components/**/*.{ts,tsx}";
 
 /* ============================================================
- * Design tokens — generated 1:1 from the Figma file
- * "RC - UX/UI + Shadcn" (TailwindCSS mode).
+ * Semantic design tokens (PHASE 2 — semantic-first)
  *
- * Rule from FIGMA_TO_REACT_SPEC.md §7: token names MUST match
- * Figma variable names exactly. Add tokens here only after
- * reading them from the Figma right-hand inspector panel.
+ * Names describe design intent, not appearance. Figma values
+ * populate the slots below; they do not name them. A brand
+ * repaint, an A/B theme, or a consuming app override changes
+ * these values without touching any component code.
+ *
+ * Rule from FIGMA_TO_REACT_SPEC.md §7: components reference the
+ * semantic Tailwind utility (bg-primary, text-foreground,
+ * border-border), never a literal hex value.
  * ============================================================ */
 @theme {
-  /* Comparison Components frame chrome (node 9166:16724) */
+  /* Typography — font-family is a CSS variable so the consuming
+     Next.js app can override it via `--font-sans` at its layout
+     root (see e.g. montserrat.variable, merriweather.variable).
+     Inter is the standalone fallback for Storybook and the
+     reference app. */
+  --font-sans: var(--font-sans-override, "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif);
+
+  /* Surfaces & text */
+  --color-background: #ffffff;
+  --color-foreground: #171717;
+  --color-card: #ffffff;
+  --color-card-foreground: #171717;
+
+  /* Primary action (brand CTA) */
+  --color-primary: #f97316;
+  --color-primary-foreground: #ffffff;
+
+  /* Secondary surface (footer CTAs, neutral fills) */
+  --color-secondary: #0f2a3e;
+  --color-secondary-foreground: #ffffff;
+
+  /* Low-emphasis surface and text */
+  --color-muted: #f3f4f6;
+  --color-muted-foreground: #6b7280;
+
+  /* Accent / link / info */
+  --color-accent: #3b82f6;
+  --color-accent-foreground: #ffffff;
+  --color-accent-subtle: #eff8ff;
+
+  /* Destructive / error */
+  --color-destructive: #dc2626;
+  --color-destructive-foreground: #ffffff;
+
+  /* Borders, inputs, focus ring */
+  --color-border: #e5e7eb;
+  --color-input: #d1d5db;
+  --color-ring: #3b82f6;
+
+  /* Semantic state colors */
+  --color-success: #22c55e;
+  --color-success-foreground: #ffffff;
+  --color-warning: #f59e0b;
+  --color-warning-foreground: #171717;
+
+  /* Pending state — used for "questions pending" / "awaiting" pills.
+     Distinct from warning because it's informational, not alerting. */
+  --color-pending: #fde047;
+  --color-pending-foreground: #171717;
+
+  /* Comparison Components frame chrome (project-specific) */
   --color-comparison-frame-bg: #444444;
   --color-comparison-frame-border: rgb(255 255 255 / 0.1);
 
-  /* SegmentedBar (node 9140:5383)
-     Colors confirmed from Figma right-hand inspector — every
-     value is a literal Tailwind palette token, so we map 1:1.
-       cyan-400  #22D3EE  positive band
-       cyan-700  #0E7490  negative band
-       green-500 #22C55E  down arrow
-       red-600   #DC2626  up arrow
-       gray-500  #6B7280  hatched overflow base
-       gray-300  #D1D5DB  tick labels & phase dividers  */
+  /* Radius tokens */
   --radius-segmented-bar: 5px;
 }
 
@@ -37,14 +83,18 @@
  * Global base styles — loaded from the shared package so
  * Storybook (via .storybook/preview.ts) and the deployed app
  * render from one source. See FIGMA_TO_REACT_SPEC.md §13a.g
- * and §14 rule 5. Do NOT duplicate these into apps/web/src/app.css.
+ * and §14 rule 5.
+ *
+ * font-family uses the `--font-sans` variable so a consuming
+ * Next.js app that sets its own font variable at the layout
+ * root will override Inter automatically.
  * ============================================================ */
 html,
 body,
 #root {
   margin: 0;
   min-height: 100vh;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

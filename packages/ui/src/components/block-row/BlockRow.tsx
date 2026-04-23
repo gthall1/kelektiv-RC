@@ -1,13 +1,14 @@
 import { type ReactNode } from "react";
 import { CheckIcon, WalletIcon, AlertTriangleIcon } from "../icons/Icons";
+import { Badge } from "../ui/badge";
 import { cn } from "../../lib/cn";
 import { SegmentedBarData, type SegmentedBarDataProps } from "../segmented-bar/SegmentedBarData";
 
 /* ============================================================
  * ComparisonBids_BlockRow_by2x — Figma node 9140:7291
  *   1252 wide, two visual variants:
- *     default     → white bg
- *     highlighted → #EFF8FF (very light blue tint)
+ *     default     → background surface
+ *     highlighted → accent-subtle surface
  * ============================================================ */
 
 export interface BlockRow2xProps extends SegmentedBarDataProps {
@@ -18,7 +19,7 @@ export interface BlockRow2xProps extends SegmentedBarDataProps {
 }
 
 export function BlockRow2x({
-  icon = <WalletIcon className="h-5 w-5 text-[#374151]" />,
+  icon = <WalletIcon className="h-5 w-5 text-foreground" />,
   label,
   highlighted,
   className,
@@ -27,12 +28,12 @@ export function BlockRow2x({
   return (
     <div
       className={cn(
-        "flex w-[1252px] items-center gap-6 rounded-md border border-[#E5E7EB] px-6 py-5",
-        highlighted ? "bg-[#EFF8FF]" : "bg-white",
+        "flex w-[1252px] items-center gap-6 rounded-md border border-border px-6 py-5",
+        highlighted ? "bg-accent-subtle" : "bg-background",
         className
       )}
     >
-      <div className="flex w-[260px] shrink-0 items-center gap-3 text-base font-semibold text-[#374151]">
+      <div className="flex w-[260px] shrink-0 items-center gap-3 text-base font-semibold text-foreground">
         {icon}
         <span>{label}</span>
       </div>
@@ -45,9 +46,6 @@ export function BlockRow2x({
 
 /* ============================================================
  * ComparisonBids_BlockRow_by3x — Figma node 9569:21532
- *   1252 wide, padding 16, gap 8.
- *   Each cell: optional icon + value + optional sub-text + optional badge
- *   Variants: default | winner (Fastest pill) | warning (alert triangle)
  * ============================================================ */
 
 export interface BlockRow3xCell {
@@ -66,32 +64,30 @@ export interface BlockRow3xProps {
   className?: string;
 }
 
-function FastestBadge({ label = "Fastest" }: { label?: string }) {
-  return (
-    <span className="ml-2 inline-flex items-center rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-xs font-semibold text-[#15803D]">
-      {label}
-    </span>
-  );
-}
-
 function Cell({ cell }: { cell: BlockRow3xCell }) {
   return (
-    <div className="flex flex-1 items-center justify-start gap-2 text-base font-semibold text-[#374151]">
+    <div className="flex flex-1 items-center justify-start gap-2 text-base font-semibold text-foreground">
       {cell.icon}
       <span>{cell.value}</span>
       {cell.subText ? (
-        <span className="ml-1 text-sm font-normal text-[#6B7280]">{cell.subText}</span>
+        <span className="ml-1 text-sm font-normal text-muted-foreground">
+          {cell.subText}
+        </span>
       ) : null}
-      {cell.badge ? <FastestBadge label={cell.badge} /> : null}
+      {cell.badge ? (
+        <Badge variant="success" className="ml-2">
+          {cell.badge}
+        </Badge>
+      ) : null}
       {cell.variant === "warning" ? (
-        <AlertTriangleIcon filled className="ml-2 h-5 w-5 text-[#F97316]" />
+        <AlertTriangleIcon filled className="ml-2 h-5 w-5 text-primary" />
       ) : null}
     </div>
   );
 }
 
 export function BlockRow3x({
-  icon = <CheckIcon className="h-5 w-5 text-[#22C55E]" strokeWidth={3} />,
+  icon = <CheckIcon className="h-5 w-5 text-success" strokeWidth={3} />,
   label,
   cells,
   highlighted,
@@ -100,12 +96,12 @@ export function BlockRow3x({
   return (
     <div
       className={cn(
-        "flex w-[1252px] items-center gap-4 rounded-md border border-[#E5E7EB] px-4 py-3",
-        highlighted ? "bg-[#EFF8FF]" : "bg-white",
+        "flex w-[1252px] items-center gap-4 rounded-md border border-border px-4 py-3",
+        highlighted ? "bg-accent-subtle" : "bg-background",
         className
       )}
     >
-      <div className="flex w-[260px] shrink-0 items-center gap-3 text-base font-semibold text-[#374151]">
+      <div className="flex w-[260px] shrink-0 items-center gap-3 text-base font-semibold text-foreground">
         {icon}
         <span>{label}</span>
       </div>

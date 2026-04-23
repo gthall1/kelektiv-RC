@@ -13,6 +13,7 @@ import {
   BookmarkIcon,
   ArrowRightIcon,
 } from "../icons/Icons";
+import { Card, CardContent, CardFooter, CardHeader } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
@@ -25,20 +26,10 @@ import { cn } from "../../lib/cn";
  * BidsTable_Card — single-bid summary card used in the bids comparison list.
  *
  * Mirrors Figma node 81:10621.
- *   Frame:        1184 × 304, vertical, radius 5, padding 16, gap 12
- *   Card bg:      #FFFFFF
- *   Main text:    #374151 / #171717
- *   Links/blue:   #3B82F6
- *   Brand orange: #F97316
- *   View Bid btn: shadcn Button variant="default"
- *   Pending pill: shadcn Badge variant="pending"
  *
- * Composition layers used (all shared so the file stays small):
- *   - Checkbox, Button, Badge        from the shadcn primitive layer (§3c)
- *   - StarRating                     shared 5-star component
- *   - IconText                       shared "icon + text" row
- *   - BrightBuildLogo                shared pending-asset placeholder
- *   - Icons from components/icons    single source for every glyph
+ * Phase 2 refactor: composed on top of the shadcn Card primitive
+ * (Card + CardHeader + CardContent + CardFooter). All styling flows
+ * from semantic tokens. No raw hex values.
  */
 
 export interface BidsTableCardInfoItem {
@@ -62,7 +53,7 @@ export interface BidsTableCardProps {
   className?: string;
 }
 
-const INFO_ICON_CLASS = "h-[18px] w-[18px] shrink-0 text-[#3B82F6]";
+const INFO_ICON_CLASS = "h-[18px] w-[18px] shrink-0 text-accent";
 
 const DEFAULT_INFO: BidsTableCardInfoItem[] = [
   { icon: <BanknoteIcon className={INFO_ICON_CLASS} />, label: "$78,400 · Mid-range" },
@@ -87,32 +78,26 @@ export function BidsTableCard({
   className,
 }: BidsTableCardProps) {
   return (
-    <article
-      className={cn(
-        "flex w-[1184px] flex-col rounded-md border border-[#E5E7EB] bg-white shadow-sm",
-        className
-      )}
-    >
-      {/* Header */}
-      <header className="flex items-center gap-4 px-6 py-5">
+    <Card className={cn("flex w-[1184px] flex-col", className)}>
+      <CardHeader className="flex-row items-center gap-4 py-5">
         <Checkbox
           defaultChecked={selected}
           aria-label={`Select ${companyName}`}
         />
-        <h3 className="text-[28px] font-bold leading-none tracking-tight text-[#171717]">
+        <h3 className="text-[28px] font-bold leading-none tracking-tight text-foreground">
           {companyName}
         </h3>
         <IconText
           icon={<MapPinIcon className="h-5 w-5" />}
           gap="gap-1.5"
-          className="ml-3 text-base font-medium text-[#3B82F6]"
+          className="ml-3 text-base font-medium text-accent"
         >
           {location}
         </IconText>
         <div className="ml-auto flex items-center gap-6">
           {questionsPending ? (
             <Badge variant="pending" className="gap-2 py-1 pl-1 pr-3 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F97316] text-base font-bold text-white">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-base font-bold text-primary-foreground">
                 {questionsPending}
               </span>
               Questions/notes pending
@@ -123,10 +108,9 @@ export function BidsTableCard({
             <MoreHorizontalIcon className="h-5 w-5" />
           </Button>
         </div>
-      </header>
+      </CardHeader>
 
-      {/* Body */}
-      <div className="flex items-center gap-10 px-6 pb-5">
+      <CardContent className="flex items-center gap-10 pb-5">
         {logoSrc ? (
           <img
             src={logoSrc}
@@ -136,28 +120,27 @@ export function BidsTableCard({
         ) : (
           <BrightBuildLogo className="shrink-0" />
         )}
-        <div className="grid flex-1 grid-cols-3 gap-x-12 gap-y-4 text-base font-medium text-[#171717]">
+        <div className="grid flex-1 grid-cols-3 gap-x-12 gap-y-4 text-base font-medium text-foreground">
           {info.map((item) => (
             <IconText key={item.label} icon={item.icon}>
               {item.label}
             </IconText>
           ))}
         </div>
-      </div>
+      </CardContent>
 
-      {/* Footer */}
-      <footer className="flex items-center gap-6 border-t border-[#F3F4F6] bg-[#F9FAFB] px-6 py-4 text-sm">
+      <CardFooter className="gap-6 text-sm">
         <IconText
           icon={<InfoIcon className="h-4 w-4" />}
           gap="gap-1.5"
-          className="text-[#4B5563]"
+          className="text-muted-foreground"
         >
           <span className="font-medium">{status}</span>
         </IconText>
         <IconText
           icon={<ClockIcon className="h-4 w-4" />}
           gap="gap-1.5"
-          className="text-[#3B82F6]"
+          className="text-accent"
         >
           <span className="font-medium">{submittedLabel}</span>
         </IconText>
@@ -171,7 +154,7 @@ export function BidsTableCard({
             <ArrowRightIcon className="h-4 w-4" strokeWidth={2.5} />
           </Button>
         </div>
-      </footer>
-    </article>
+      </CardFooter>
+    </Card>
   );
 }

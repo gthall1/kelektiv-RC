@@ -25,7 +25,7 @@ export const Default: Story = {
         <CardDescription>San Francisco, CA</CardDescription>
       </CardHeader>
       <CardContent>
-        <p className="text-sm text-[#374151]">
+        <p className="text-sm text-foreground">
           Full-scope kitchen renovation bid. 10-12 week timeline.
         </p>
       </CardContent>

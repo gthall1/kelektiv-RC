@@ -1,13 +1,8 @@
-# Kelektiv <> Renovation Central Design System
-
-## Overview
-
-This repo contains the foundations of the working design system + component library for Renovation Central.
-
-Components are generated from Figma using a structured pipeline
-
+# Kelektiv Design System
 
 A React + Tailwind v4 design system implementing the **Comparison Components** screen from the Figma file `RC - UX/UI + Shadcn` (frame node `9166:16724`), built following the [`FIGMA_TO_REACT_SPEC.md`](./FIGMA_TO_REACT_SPEC.md) workflow.
+
+Phase 2 has landed: semantic-first token layer, 11 shadcn primitives covering Taras's full list (`Button`, `Input`, `Select`, `Checkbox`, `Switch`, `Label`, `Card`, `Badge`, `Separator`, `Collapsible`, `DropdownMenu`), `ModalCard` rewired as `Card + {children}`, every domain component migrated to semantic tokens, and an `@kds/nextjs-install-check` harness that proves drop-in parity with a Next.js 15 App Router target. See [`PHASE_2_PLAN.md`](./PHASE_2_PLAN.md) and [`DRIFT_REPORT.md`](./DRIFT_REPORT.md) for details.
 
 ---
 
@@ -34,6 +29,10 @@ pnpm build
 
 # 7. Build Storybook static site
 pnpm build-storybook
+
+# 8. Run the Next.js install-check harness (Phase 2 §6)
+pnpm --filter @kds/nextjs-install-check dev
+# → http://localhost:3100
 ```
 
 > **Prerequisites:** Node.js (LTS), pnpm 10.22+
@@ -128,20 +127,57 @@ Every interactive element in the design system is composed on top of a shadcn/ui
 
 | Primitive | File | Composed by | Built on |
 |---|---|---|---|
-| `Button` | `ui/button.tsx` | `ComparisonFooter`, `BidsTableCard`, `ContractorHeader`, `FooterPrimaryButton`, `FooterSecondaryButton` | `@radix-ui/react-slot` + `cva` |
+| `Button` | `ui/button.tsx` | `ComparisonFooter`, `BidsTableCard`, `ContractorHeader` | `@radix-ui/react-slot` + `cva` |
+| `Input` | `ui/input.tsx` | Install-check harness + future form components | plain `<input>` + semantic tokens |
 | `Select` | `ui/select.tsx` | `PageFilters` | `@radix-ui/react-select` |
 | `Checkbox` | `ui/checkbox.tsx` | `BidsTableCard` | `@radix-ui/react-checkbox` |
+| `Switch` | `ui/switch.tsx` | Toggle pattern (per Taras's callout) | `@radix-ui/react-switch` |
 | `Collapsible` | `ui/collapsible.tsx` | `BlockContainer` | `@radix-ui/react-collapsible` |
-| `Label` | `ui/label.tsx` | `PageFilters` | `@radix-ui/react-label` |
-| `Card`, `CardHeader`, `CardTitle`, `CardContent`, `CardFooter` | `ui/card.tsx` | reusable shell | plain `div` composition |
-| `Badge` | `ui/badge.tsx` | `BidsTableCard` (`variant="pending"`) | plain `span` + `cva` |
+| `Label` | `ui/label.tsx` | `PageFilters`, install-check harness | `@radix-ui/react-label` |
+| `Card` + `CardHeader` + `CardTitle` + `CardContent` + `CardFooter` | `ui/card.tsx` | `BidsTableCard`, `ModalCard`, `ContractorHeader` | plain `div` composition + semantic tokens |
+| `Badge` | `ui/badge.tsx` | `BidsTableCard` (`variant="pending"`), `BlockRow3x` (`variant="success"`) | plain `span` + `cva` |
 | `Separator` | `ui/separator.tsx` | reusable divider | `@radix-ui/react-separator` |
+| `DropdownMenu` + subparts | `ui/dropdown-menu.tsx` | available for future menus / overflow toolbars | `@radix-ui/react-dropdown-menu` |
 
 Every primitive has its own Storybook entry under **Primitives/** so the base layer is independently reviewable. `components.json` is checked in so `npx shadcn@latest add <name>` works for future additions — note that `iconLibrary` is intentionally **not set**, so any future primitive you generate must have its `lucide-react` imports manually swapped for imports from `packages/ui/src/components/icons/Icons.tsx` before you commit it. See `FIGMA_TO_REACT_SPEC.md` §3c for the exact procedure.
 
 ### No third-party icons, anywhere
 
 All icons in the project route through a single module at `packages/ui/src/components/icons/Icons.tsx` — including the icons that shadcn primitives use internally (the chevron inside `Select`, the check inside `Checkbox`). `lucide-react` and every other third-party icon library is forbidden. This keeps the asset swap trivial: when the design team exports the Figma icon library, every icon in every component updates by editing one file.
+
+---
+
+## Semantic Token Layer (Phase 2)
+
+The `@theme` block in [`packages/ui/src/styles.css`](packages/ui/src/styles.css) defines tokens by **design intent**, not Figma appearance. Components reference `bg-primary`, `text-foreground`, `border-border`. They never reference a raw hex.
+
+| Token | Role |
+|---|---|
+| `--color-background` / `--color-foreground` | Default surface / text |
+| `--color-card` / `--color-card-foreground` | Card surface / text |
+| `--color-primary` / `--color-primary-foreground` | Brand CTA / text on it |
+| `--color-secondary` / `--color-secondary-foreground` | Secondary surface (footer) / text |
+| `--color-muted` / `--color-muted-foreground` | Low-emphasis surface / text |
+| `--color-accent` / `--color-accent-foreground` / `--color-accent-subtle` | Accent / focus / highlighted row tint |
+| `--color-destructive` / `--color-destructive-foreground` | Error / text on error |
+| `--color-border` / `--color-input` / `--color-ring` | Default border / form border / focus ring |
+| `--color-success`, `--color-warning`, `--color-pending` | State indicators |
+
+The values populating these slots came from the Figma inspector today. A brand repaint, an A/B theme, or a consuming app override changes the value in one place without touching any component code. See `FIGMA_TO_REACT_SPEC.md` §7 for the full strategy.
+
+---
+
+## Install-Check Harness (Phase 2)
+
+[`apps/nextjs-install-check/`](apps/nextjs-install-check/) is a Next.js 15 App Router project that proves the design system drops into a consuming application **with zero config mirroring**. It declares the target app's `next/font` variables (`Montserrat`, `Merriweather`, `Marcellus`, `IBM Plex Mono`) at the layout root, overrides `--font-sans-override` in `globals.css`, and renders a representative subset of components (`Button`, `Input`, `Label`, `Checkbox`, `Switch`, `Select`, `DropdownMenu`, `BidsTableCard`).
+
+```bash
+pnpm install
+pnpm --filter @kds/nextjs-install-check build   # must pass green
+pnpm --filter @kds/nextjs-install-check dev     # → http://localhost:3100
+```
+
+If every component renders with correct semantic tokens and the target app's font stack (not Inter), the install path is clean. See `FIGMA_TO_REACT_SPEC.md` §3d for what the harness is contractually required to prove.
 
 ---
 

@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, type ReactNode } from "react";
 import { ChevronDownIcon, ChevronUpIcon } from "../icons/Icons";
 import {
@@ -10,12 +12,12 @@ import { StarRating } from "../star-rating/StarRating";
 import { cn } from "../../lib/cn";
 
 /**
- * CompareBids_BlockContainer — collapsible white card with a header and body slot.
- * Mirrors Figma node 9351:13805. 1252 wide, radius 5, padding ~24, blue header label.
+ * CompareBids_BlockContainer — collapsible card with a header and body slot.
+ * Mirrors Figma node 9351:13805.
  *
  * Built on @radix-ui/react-collapsible via the shadcn primitive at
- * packages/ui/src/components/ui/collapsible.tsx and the shared SectionTitle
- * in packages/ui/src/components/section-title/.
+ * packages/ui/src/components/ui/collapsible.tsx and the shared SectionTitle.
+ * All styling flows from semantic tokens.
  */
 export interface BlockContainerProps {
   label: string;
@@ -37,20 +39,20 @@ export function BlockContainer({
       open={open}
       onOpenChange={setOpen}
       className={cn(
-        "w-[1252px] overflow-hidden rounded-md border border-[#E5E7EB] bg-white shadow-sm",
+        "w-[1252px] overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-sm",
         className
       )}
       asChild
     >
       <section>
         <CollapsibleTrigger
-          className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-[#F9FAFB]"
+          className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-muted"
           aria-label={`Toggle ${label}`}
         >
           <SectionTitle as="span">{label}</SectionTitle>
-          <Chevron className="h-5 w-5 text-[#3B82F6]" strokeWidth={2.5} />
+          <Chevron className="h-5 w-5 text-accent" strokeWidth={2.5} />
         </CollapsibleTrigger>
-        <CollapsibleContent className="border-t border-[#E5E7EB] px-6 py-6">
+        <CollapsibleContent className="border-t border-border px-6 py-6">
           {children}
         </CollapsibleContent>
       </section>
@@ -76,7 +78,7 @@ function RateColumn() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold uppercase tracking-wider text-[#6B7280]">
+        <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
           Rate
         </span>
         <StarRating
@@ -90,7 +92,7 @@ function RateColumn() {
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         placeholder="Notes"
-        className="h-24 w-full resize-none rounded-md border border-[#D1D5DB] bg-white p-3 text-sm text-[#374151] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#3B82F6] focus:ring-2 focus:ring-[#3B82F6]/20"
+        className="h-24 w-full resize-none rounded-md border border-input bg-background p-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
       />
     </div>
   );

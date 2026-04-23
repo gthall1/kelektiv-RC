@@ -15,7 +15,7 @@ export const Default: Story = { args: { children: "Pricing" } };
 
 export const WithIcon: Story = {
   args: {
-    icon: <IdCardIcon className="h-5 w-5 text-[#3B82F6]" />,
+    icon: <IdCardIcon className="h-5 w-5 text-accent" />,
     children: "License & Insurance",
   },
 };
@@ -23,7 +23,7 @@ export const WithIcon: Story = {
 export const Large: Story = {
   args: {
     size: "lg",
-    icon: <StickyNoteIcon className="h-6 w-6 text-[#3B82F6]" />,
+    icon: <StickyNoteIcon className="h-6 w-6 text-accent" />,
     children: "Contractor Notes",
   },
 };

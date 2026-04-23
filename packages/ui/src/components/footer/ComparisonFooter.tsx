@@ -1,15 +1,17 @@
+"use client";
+
 import { type ReactNode } from "react";
 import { Button, type ButtonProps } from "../ui/button";
 import { cn } from "../../lib/cn";
 
 /**
- * Bids_Comparison_Footer — sticky dark-navy footer bar with action buttons.
+ * Bids_Comparison_Footer — sticky footer bar with action buttons.
  * Mirrors Figma node 9966:273285.
  *
- *  Background:    #0F2A3E (deep navy)
- *  Prompt text:   light slate
- *  Primary CTA:   orange (Button variant="primary")
- *  Secondary CTA: white bg, dark text (Button variant="secondary")
+ *  Background:    bg-secondary (deep navy from the secondary token)
+ *  Prompt text:   muted-foreground on secondary surface
+ *  Primary CTA:   Button variant="primary"
+ *  Secondary CTA: Button variant="secondary"
  */
 
 export interface ComparisonFooterProps {
@@ -28,13 +30,15 @@ export function ComparisonFooter({
   return (
     <footer
       className={cn(
-        "flex w-full items-center gap-4 rounded-md bg-[#0F2A3E] px-6 py-5 text-white",
+        "flex w-full items-center gap-4 rounded-md bg-secondary px-6 py-5 text-secondary-foreground",
         className
       )}
     >
       {leadingAction}
       {prompt ? (
-        <span className="ml-2 mr-auto text-base font-medium text-[#CBD5E1]">{prompt}</span>
+        <span className="ml-2 mr-auto text-base font-medium text-secondary-foreground/80">
+          {prompt}
+        </span>
       ) : (
         <div className="ml-auto" />
       )}

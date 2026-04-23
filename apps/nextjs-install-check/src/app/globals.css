@@ -1,0 +1,15 @@
+/* This is intentionally minimal. The whole point of the install check
+   is to prove @kds/ui ships with its own stylesheet and does NOT
+   require the consuming app to mirror any Tailwind config or token
+   definitions. The ui package's styles.css is imported via layout.tsx,
+   which pulls in @theme tokens, @source directives, and global
+   resets in one go. */
+
+/* Override the ui package's --font-sans default (Inter) with the
+   consuming app's font variable so our components render in the
+   target app's brand font, not Inter. This mirrors the mechanism
+   the real target app would use. */
+:root {
+  --font-sans-override: var(--font-montserrat), var(--font-merriweather), system-ui,
+    sans-serif;
+}

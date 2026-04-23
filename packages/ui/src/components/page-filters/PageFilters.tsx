@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, useState } from "react";
 import {
   Select,
@@ -10,15 +12,14 @@ import { Label } from "../ui/label";
 import { cn } from "../../lib/cn";
 
 /**
- * CompareBids_PageFIlters — orange filter bar above the bids table.
+ * CompareBids_PageFIlters — filter bar above the bids table.
  *
  * Mirrors Figma node 9790:13663.
  *   Frame:        1220 × 92, radius 8, padding 8 (spacing/2), space-between
- *   Background:   #F97316 (tailwind orange-500)
- *   Drop shadow:  0 4 12 0 rgba(0,0,0,0.25)
+ *   Background:   bg-primary (brand accent surface)
  *   Field:        200 wide column, gap 10 between label and control
- *   Field label:  white, semibold, 14px
- *   Field input:  shadcn Select trigger (white bg, 48 high, rounded-md)
+ *   Field label:  primary-foreground, semibold, 14px
+ *   Field input:  shadcn Select trigger (background surface)
  */
 
 export interface PageFilterField {
@@ -66,7 +67,7 @@ function FilterSelect({ field }: { field: PageFilterField }) {
   const options = field.options ?? [field.value];
   return (
     <div className="flex w-[200px] flex-col gap-2.5">
-      <Label htmlFor={id} className="text-white">
+      <Label htmlFor={id} className="text-primary-foreground">
         {field.label}
       </Label>
       <Select value={value} onValueChange={setValue}>
@@ -89,10 +90,9 @@ export function PageFilters({ fields = DEFAULT_FIELDS, className }: PageFiltersP
   return (
     <div
       className={cn(
-        "flex w-[1220px] items-center justify-between rounded-md bg-[#F97316] px-6 py-5",
+        "flex w-[1220px] items-center justify-between rounded-md bg-primary px-6 py-5 shadow-lg",
         className
       )}
-      style={{ boxShadow: "0 4px 12px 0 rgba(0,0,0,0.25)" }}
     >
       {fields.map((f) => (
         <FilterSelect key={f.label} field={f} />

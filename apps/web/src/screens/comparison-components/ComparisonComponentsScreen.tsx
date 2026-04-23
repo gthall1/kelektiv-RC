@@ -54,7 +54,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function ComparisonComponentsScreen() {
   return (
-    <main className="min-h-screen w-full bg-[#444444] py-12">
+    <main className="min-h-screen w-full bg-comparison-frame-bg py-12">
       <div className="mx-auto flex w-fit flex-col gap-14 px-10">
         <header className="flex flex-col gap-2 text-white">
           <h1 className="text-4xl font-bold tracking-tight">Comparison Components</h1>
@@ -172,7 +172,7 @@ export function ComparisonComponentsScreen() {
         </Section>
 
         <Section title="06 · SegmentedBar (component variant set)">
-          <div className="flex w-fit flex-col gap-8 rounded-md bg-[#444444] p-4">
+          <div className="flex w-fit flex-col gap-8 rounded-md bg-comparison-frame-bg p-4">
             <div style={{ width: 500 }}>
               <SegmentedBar
                 variant="default"
@@ -221,7 +221,7 @@ export function ComparisonComponentsScreen() {
         <Section title="08 · Comparison_Modal_Card">
           <div className="flex gap-6">
             <ModalCard
-              icon={<IdCardIcon className="h-6 w-6 text-[#3B82F6]" />}
+              icon={<IdCardIcon className="h-6 w-6 text-accent" />}
               title="License"
               rows={[
                 { label: "License type", value: "Specialty contractor" },
@@ -232,10 +232,11 @@ export function ComparisonComponentsScreen() {
               ]}
             />
             <ModalCard
-              icon={<StickyNoteIcon className="h-6 w-6 text-[#3B82F6]" />}
+              icon={<StickyNoteIcon className="h-6 w-6 text-accent" />}
               title="Contractor notes"
-              body="We maintain active GL and workers comp policies. Commercial auto can be arranged for larger projects if required by the owner."
-            />
+            >
+              We maintain active GL and workers comp policies. Commercial auto can be arranged for larger projects if required by the owner.
+            </ModalCard>
           </div>
         </Section>
 

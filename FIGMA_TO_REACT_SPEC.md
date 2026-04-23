@@ -424,6 +424,72 @@ This cleanup is part of the Architect Agent's step 6.b in Phase 0 (§6) and is r
 
 ---
 
+## 3d. Install-Path Validation (REQUIRED before hand-off)
+
+The design system is only "done" when it can be dropped into a consuming application **without any config mirroring**. This is enforced by shipping a second workspace app (`apps/nextjs-install-check/` in this project) that mirrors the target application's assumptions and imports a representative subset of components.
+
+### What the install-check harness must prove
+
+1. **No config mirroring.** The harness has no `tailwind.config.ts`, no token file of its own, and no re-declaration of `@theme` variables. It imports the ui package's stylesheet once at the layout root and nothing else. Semantic tokens, `@source` directives, Radix peer deps, and primitive styling all flow from `@kds/ui`.
+2. **Fonts inherit, not hard-code.** The harness declares whatever `next/font` variables the target app uses (for the reference app: `Montserrat`, `Merriweather`, `Marcellus`, `IBM Plex Mono`) at the layout root and overrides `--font-sans-override` in app CSS. Every ui-package component renders in the target app's font without any component file changing.
+3. **All Radix peer deps are declared in `@kds/ui`'s `package.json`.** The harness does a single `pnpm install` at the workspace root and every primitive resolves. No silent peer-dep errors at runtime.
+4. **Every file that uses a hook, an event handler, or composes a Radix primitive carries `"use client"`.** Next.js App Router treats files as Server Components by default. A component that uses `useState`, `useId`, `useRef`, or imports from a Radix primitive must be marked `"use client"` at the top of the file, otherwise the target app's build fails with `React Hook only works in a Client Component`. This is the single most common install-path bug; the harness catches it early because the harness itself is a Next.js build.
+5. **Zero console errors and zero hydration warnings.** Pages load clean. No missing modules, no CSS rules targeting selectors that don't exist, no layout shifts from incorrectly-loaded fonts.
+
+### The harness layout
+
+`apps/nextjs-install-check/` is a minimal Next.js 15 App Router project with:
+
+```
+apps/nextjs-install-check/
+├── package.json              # depends on "@kds/ui": "workspace:*"
+├── next.config.mjs           # transpilePackages: ["@kds/ui"]
+├── postcss.config.mjs        # @tailwindcss/postcss only
+├── tsconfig.json             # standard Next.js settings
+└── src/app/
+    ├── layout.tsx            # declares next/font variables at <body>
+    │                         # imports "@kds/ui/styles.css" before "./globals.css"
+    ├── globals.css           # only overrides --font-sans-override
+    └── page.tsx              # renders atoms + one organism from @kds/ui
+```
+
+The harness is committed to the repo alongside `apps/web` (the assembled screen) so every future operator who runs `pnpm install && pnpm --filter @kds/nextjs-install-check build` exercises the install path without any additional setup.
+
+### When the harness runs
+
+- **Phase 0 kickoff** (§6 step 6.h): the Architect Agent builds the harness alongside the main app to confirm the empty baseline installs cleanly before any chunk work begins.
+- **Per chunk** that adds a new primitive or rewires a domain component onto a new primitive: the Code Reviewer Agent re-runs `pnpm --filter @kds/nextjs-install-check build` as part of the §17 code-quality gate. If the harness breaks, the chunk is rejected.
+- **Before final hand-off**: a full smoke pass on the harness with Chrome extension screenshots confirms every primitive and every shipped organism renders under the target app's font / token conditions.
+
+### What the harness does NOT test
+
+- Visual pixel-perfect fidelity against Figma. That's §6a's job.
+- Production deployment to Vercel. That's §16's job.
+- Performance / bundle size. That's a follow-up workstream if needed.
+
+The harness's only job is to prove the install path is frictionless. If the harness builds green and renders the subset correctly in the target app's font stack, §3d is satisfied.
+
+> **The rule:** a design system that breaks in the consumer app is not shipped. The install-check harness is the fastest way to find breakage before the consumer's team finds it.
+
+### The consumer-side install guide
+
+Every project ships an `INSTALL.md` at the repo root that tells the consuming application's team exactly how to drop `@kds/ui` into their Next.js app. This file is the contract between the design system and its consumers, and it is kept in sync with the harness so both describe the same procedure. Required sections:
+
+1. **Prerequisites** — Next.js version, React version, Tailwind version, package manager.
+2. **Install the package** — workspace reference, tarball, or git dependency.
+3. **`next.config.mjs`** — `transpilePackages: ["@kds/ui"]`.
+4. **Layout import order** — `@kds/ui/styles.css` first, `./globals.css` second.
+5. **`next/font` setup** — the exact font variable declarations the consuming app uses.
+6. **`--font-sans-override` override** — the single CSS line that swaps the ui package's Inter fallback for the consuming app's font stack.
+7. **Optional token overrides** — how to rebrand colors without touching component source.
+8. **Component usage example** — the minimum code a consuming page needs to render a primitive.
+9. **Common failure modes and fixes** — a troubleshooting table covering missing `"use client"` errors, font fallback issues, import-order issues, `transpilePackages` missing, etc.
+10. **Reference harness** — point at `apps/nextjs-install-check/` for the known-green baseline.
+
+The reference implementation of this guide lives at [`INSTALL.md`](./INSTALL.md) in this repo.
+
+---
+
 ## 4. The Agent Roster
 
 Each project uses a **team of specialized agents**, not one generalist. Spawn each one with a clear, narrow responsibility. The human operator orchestrates them.
@@ -488,18 +554,104 @@ You verify the **smallest unit first**, then assemble upward. A screen is only "
    - Proposes the project stack (latest compatible versions) and folder structure.
    - Defines the **design token strategy** — how Figma variables will map into the codebase (names, casing, theme structure). This mapping must be **1:1 with Figma variable names** so the code stays traceable.
 5. The human operator reviews and approves the plan **before** any code is written.
-6. **Only after approval**, the Architect Agent runs the scaffolding steps below in this exact order. None of these are optional, and none of them can be deferred to "after the first chunk."
+5a. **KICKOFF COMPLETENESS CHECK (MANDATORY before step 6 begins).** The Architect Agent goes through §15 "What to Send the Team Alongside This Spec" line by line and confirms every required input has actually been received. If any of the following is missing, the agent **stops and asks the operator** before writing any code. Defaulting to assumptions ("we'll use Inter," "we'll pick a gray palette ourselves," "we'll skip the asset bundle for now") is **forbidden** — every missing input has a specific failure mode the pipeline will hit later if guessed:
+
+    | §15 Item | If missing, what the pipeline will get wrong |
+    |---|---|
+    | 1. Figma file link | No source of truth. Stop immediately. |
+    | 6. Asset bundle (icons, logos) | Placeholder icons ship to production. §3b violated. |
+    | 7. Brand fonts | Harness (step 6.i) defaults to Inter and validates nothing. §3d violated. |
+    | 9. Figma color variables export | Tokens invented or mis-mapped to semantic slots. §7 violated. |
+    | 12. Figma REST API token | Mode D unavailable. Agent falls back silently. §3a violated. |
+    | 13. Figma MCP server bootstrap | Same as above. Stops the connection check from passing. §3a violated. |
+    | **14. Target application font stack** | **Install-check harness defaults to Inter and proves nothing. Taras's adjustment 3 violated.** |
+    | 15. Target application repo reference (stack versions) | Peer-dep mismatches surface at real hand-off instead of during Phase 0. §3d violated. |
+
+    The agent produces a short written "kickoff audit" report listing each §15 item and confirming receipt. If any item is marked "not provided," the agent **asks the operator the exact question** (e.g. "what `next/font` families does the target app declare at its layout root?") rather than filling in a default. Step 6 does not start until every line of the audit is marked received or the operator has explicitly accepted a documented fallback (which is then logged in the drift report).
+
+6. **Only after approval AND the kickoff completeness check**, the Architect Agent runs the scaffolding steps below in this exact order. None of these are optional, and none of them can be deferred to "after the first chunk."
    - a. `pnpm install` in the monorepo root.
    - b. **Initialize shadcn per §3c using the two-path procedure.** First commit `packages/ui/components.json` with the exact structure shown in §3c (no `iconLibrary` key). Then **try Path A first**: run `npx shadcn@latest add <primitive> --yes --overwrite` for every primitive in the §3c baseline set (`button`, `input`, `textarea`, `select`, `checkbox`, `radio-group`, `switch`, `dialog`, `popover`, `dropdown-menu`, `tooltip`, `tabs`, `accordion`, `card`, `badge`, `separator`, `label`, `sonner`). **If the CLI hangs on any interactive prompt, errors out, or cannot resolve a dependency, immediately switch to Path B** (hand-author by copy-pasting each primitive's source from `https://ui.shadcn.com/docs/components/<name>` and installing the Radix peer deps manually). Do not spend more than one or two retries trying to fight the CLI — Path B always works and is 100% equivalent. Confirm `packages/ui/src/components/ui/` is populated and passes `pnpm typecheck`. **No chunk begins until this folder exists, every primitive has had its lucide imports manually swapped for `Icons.tsx` imports per §3c's post-add cleanup, and `pnpm typecheck` passes.**
+   - b2. **Ship one Storybook story per primitive, in the same commit that adds the primitive.** For every file under `packages/ui/src/components/ui/*.tsx` (excluding `.test.tsx` and `.stories.tsx`), there must be a matching `<name>.stories.tsx` sibling file under the same folder with `title: "Primitives/<PrimitiveName>"` and at least one `Default` story that renders the primitive in its default variant. This is the **review surface** Taras uses to confirm each primitive works cleanly before any domain component composes on it. **Grep-verifiable gate:** the number of files matching `packages/ui/src/components/ui/*.tsx` (non-test, non-story) must equal the number of files matching `packages/ui/src/components/ui/*.stories.tsx`. If either count is higher, the Architect Agent stops and adds the missing stories before step 6.c begins. The pipeline is **not allowed to proceed** to the font wiring or token wiring steps with an unstoried primitive in the tree.
    - c. **Wire the font and global resets into the shared stylesheet per §13a.g.** The `@import` for the brand font and all `html / body / #root` resets live in `packages/ui/src/styles.css`, not in `apps/web/src/app.css`. Confirm both Storybook's `.storybook/preview.ts` and the app's entry point import from this one file. Run `pnpm dev` and `pnpm storybook` in parallel and eyeball-confirm they render in the same font.
    - d. **Wire the Tailwind v4 `@source` directive into the same stylesheet that imports `tailwindcss`, per §13a.e.** If `packages/ui/src/styles.css` contains `@import "tailwindcss"` (the canonical setup), then `@source "./components/**/*.{ts,tsx}"` must live in that same file. Putting it in `apps/web/src/app.css` looks correct but silently drops every ui-package utility class. **Verify the wiring by running `pnpm build` and grepping the built CSS for a known ui-package color** (e.g. `grep -c "#F97316" apps/web/dist/assets/index-*.css`). If the count is zero, the `@source` is in the wrong file and the bundle is broken.
-   - e. **Wire the design tokens into `@theme { ... }` in `packages/ui/src/styles.css`** 1:1 with the Figma variable names from the kickoff bundle (§15 item 9). No invented aliases, no renaming.
-   - f. **Create the drift report** at repo root (`DRIFT_REPORT.md`) from the §13 template with no chunks listed yet.
-   - g. **Install changesets per §16a.** Run `pnpm add -Dw @changesets/cli && pnpm changeset init`, then edit `.changeset/config.json` to set `"privatePackages": { "version": true, "tag": true }` and remove any publish target. Add `changeset` and `changeset:version` scripts to the root `package.json`.
-   - h. Run `pnpm typecheck && pnpm test && pnpm build && pnpm build-storybook` on the empty baseline to confirm every command in §15 works on a clean checkout. Fix any setup errors **before** handing off to the Builder Agent.
-   - i. Report to the operator: "shadcn baseline populated, fonts wired in shared stylesheet, `@source` directive verified via CSS grep, tokens in `@theme`, drift report initialized, changesets configured, all pnpm commands passing. Ready for chunk 1."
+   - e. **Wire the semantic-first design tokens into `@theme { ... }` in `packages/ui/src/styles.css` per §7.** Use semantic names (`--color-primary`, `--color-muted`, `--color-accent`) populated by Figma values, not Figma palette names (`--color-orange-500`, `--color-gray-500`). Add `--font-sans` as a CSS variable that defers to `--font-sans-override` so a consuming Next.js app can override the font stack at the layout root without touching any component.
+   - f. **Add `"use client"` to every ui/* primitive that composes a Radix primitive and to every domain component that uses React hooks (`useState`, `useId`, `useRef`, etc.) or event handlers.** This is the single most common install-path bug on Next.js App Router targets. The install-check harness in step 6.i catches it, but every primitive file should ship with the directive preemptively. See §3d.
+   - g. **Create the drift report** at repo root (`DRIFT_REPORT.md`) from the §13 template with no chunks listed yet.
+   - h. **Install changesets per §16a.** Run `pnpm add -Dw @changesets/cli && pnpm changeset init`, then edit `.changeset/config.json` to set `"privatePackages": { "version": true, "tag": true }` and remove any publish target. Add `changeset` and `changeset:version` scripts to the root `package.json`.
+   - i. **Create the install-check harness per §3d — with the target app's EXACT font stack, not Inter.** Scaffold `apps/nextjs-install-check/` as a minimal Next.js 15 App Router project that consumes `@kds/ui` as a workspace dependency. The harness's `src/app/layout.tsx` must declare the **exact** `next/font` variables the target app uses (from §15 item 14 — typically Montserrat, Merriweather, Marcellus, IBM Plex Mono, or whatever stack the team lead supplied). **Using `Inter` alone is a hard failure.** The whole point of the harness is to catch assumptions that wouldn't hold in the target app; if the harness defaults to Inter, it validates nothing about real drop-in. Apply the font variables to `<body>` className, override `--font-sans-override` in `globals.css` to reference those variables, and render a representative subset on the index page that includes at least one of every primitive Taras called out (Card, Label, Select, Checkbox, Switch, DropdownMenu, Collapsible/Accordion). Run `pnpm --filter @kds/nextjs-install-check build` to confirm the install path is clean. **Grep-verifiable gate:** `grep -E "Montserrat\\|Merriweather\\|Marcellus\\|IBM_Plex_Mono\\|<the target app's actual font names>" apps/nextjs-install-check/src/app/layout.tsx` must return at least one match from the §15 item 14 list. `grep "^import .* Inter .* from ['\"]next/font/google['\"]" apps/nextjs-install-check/src/app/layout.tsx` must return zero matches **unless** the target app actually uses Inter (very rare — confirm with the team lead before accepting Inter). If the harness is Inter-only, the Architect Agent stops and rewrites `layout.tsx` before step 6.j begins.
+   - j. **Ship `INSTALL.md` at repo root per §3d.** Write the 10-section consumer setup guide (prerequisites, install command, `next.config.mjs` `transpilePackages`, layout import order, `next/font` setup, `--font-sans-override` override, optional token overrides, component usage example, common failure modes and fixes table, reference harness link). This is the contract the consuming application's team follows when dropping `@kds/ui` into their real app.
+   - k. Run `pnpm typecheck && pnpm test && pnpm build && pnpm build-storybook` across the whole workspace to confirm every command in §15 works on a clean checkout. Fix any setup errors **before** handing off to the Builder Agent.
+   - l. **Run the Phase 0 Final Verification Script (MANDATORY).** Before declaring "ready for chunk 1," the Architect Agent executes the following block and every command must return the expected result. If any single command fails, the agent loops back to the relevant step and does not proceed.
 
-> **The rule:** steps 6.b, 6.c, and 6.d are the three that protect against the Phase 1 failures from the Comparison Components run — hand-rolled primitives, Storybook/app font mismatch, and the silent `@source` wiring bug that drops ui-package utilities from the CSS bundle. If the Architect Agent skips any of them, the project re-creates those bugs on day one and nobody notices until a reviewer opens Storybook and sees components in system sans with half their colors missing.
+        ```bash
+        # 1. Typecheck across every workspace project.
+        pnpm typecheck
+        # EXPECT: "Done" on every workspace. Any TypeScript error stops Phase 0.
+
+        # 2. Tests across every workspace project.
+        pnpm test
+        # EXPECT: every test file passes. Zero failures.
+
+        # 3. Production build of the reference app.
+        pnpm build
+        # EXPECT: clean build, no warnings about @import order, no missing utility classes.
+
+        # 4. Storybook static build.
+        pnpm build-storybook
+        # EXPECT: clean build with the Primitives/ section populated.
+
+        # 5. Install-check harness build.
+        pnpm --filter @kds/nextjs-install-check build
+        # EXPECT: clean Next.js build with zero Server/Client boundary errors.
+
+        # 6. @source wiring verified (ui-package utilities reach the built CSS).
+        grep -c "<known-ui-package-hex>" apps/web/dist/assets/index-*.css
+        # EXPECT: > 0. If 0, the @source directive is in the wrong stylesheet (step 6.d).
+
+        # 7. Zero inline hex in component source.
+        grep -rnE "(text|bg|border|fill|stroke|ring)-\[#" packages/ui/src apps/web/src apps/nextjs-install-check/src || echo "OK"
+        # EXPECT: "OK" (grep found nothing). Any match means a component references a raw hex.
+
+        # 8. Zero lucide-react imports anywhere.
+        grep -rn "from ['\"]lucide-react['\"]" packages apps || echo "OK"
+        # EXPECT: "OK". Any match violates §3c.
+
+        # 9. components.json has no iconLibrary key.
+        grep -c "\"iconLibrary\"" packages/ui/components.json
+        # EXPECT: 0.
+
+        # 10. Primitive count equals primitive-story count.
+        PRIMITIVES=$(ls packages/ui/src/components/ui/*.tsx | grep -v '\.stories\.' | grep -v '\.test\.' | wc -l | xargs)
+        STORIES=$(ls packages/ui/src/components/ui/*.stories.tsx 2>/dev/null | wc -l | xargs)
+        echo "primitives=$PRIMITIVES stories=$STORIES"
+        # EXPECT: equal counts. If STORIES < PRIMITIVES, step 6.b2 was skipped.
+
+        # 11. @theme has NO appearance-named palette tokens.
+        grep -cE "^\s*--color-(gray|orange|blue|red|green|yellow|cyan|slate|stone|zinc|violet|indigo|amber|pink|rose|teal|sky|emerald|lime|fuchsia|purple|neutral|warm|cool)-[0-9]+:" packages/ui/src/styles.css
+        # EXPECT: 0. Any match means step 6.e shipped an appearance-named palette (forbidden by §7).
+
+        # 12. Install-check harness uses the target app's font stack, not Inter-only.
+        grep -cE "Montserrat|Merriweather|Marcellus|IBM_Plex_Mono|<target-app-font-names-from-§15-item-14>" apps/nextjs-install-check/src/app/layout.tsx
+        # EXPECT: >= 1 match from §15 item 14. An Inter-only harness fails this gate
+        # unless the target app actually uses Inter (confirmed with the team lead).
+
+        # 13. Every Radix-composing primitive has "use client" at the top.
+        for f in $(grep -l "@radix-ui" packages/ui/src/components/ui/*.tsx); do
+          head -1 "$f" | grep -q '"use client"' || echo "MISSING use client: $f"
+        done
+        # EXPECT: no output. Any "MISSING use client" line means step 6.f was incomplete.
+
+        # 14. INSTALL.md exists at repo root.
+        test -f INSTALL.md && echo "OK"
+        # EXPECT: "OK".
+        ```
+
+        The Architect Agent commits the output of this script to the kickoff audit (the one from step 5a). Any failure here is a Phase 0 blocker, not a deferred TODO.
+
+   - m. Report to the operator: "kickoff audit complete, semantic tokens in `@theme` (no palette layer), shadcn baseline populated with `use client` directives and one story per primitive, fonts wired in shared stylesheet with target-app override, `@source` directive verified via CSS grep, drift report initialized, changesets configured, install-check harness green on the target app's font stack, INSTALL.md shipped, Phase 0 Final Verification Script all-green. Ready for chunk 1."
+
+> **The rule:** steps 6.b, 6.c, 6.d, 6.e, 6.f, and 6.i are the six that protect against the known-recurring bugs: hand-rolled primitives (6.b), Storybook/app font mismatch (6.c), silent `@source` wiring drops (6.d), Figma-named tokens fighting the semantic layer (6.e), missing `"use client"` breaking Next.js App Router consumers (6.f), and unvalidated install paths (6.i). If the Architect Agent skips any of them, the project re-creates those bugs on day one and nobody notices until a reviewer opens Storybook, the install-check harness, or the consuming app and sees the breakage.
 
 ### Phase 1 — Per Screen
 
@@ -689,27 +841,77 @@ For every chunk, the Verifier produces a written diff report covering **all** of
 
 ---
 
-## 7. Token Strategy (1:1 with Figma)
+## 7. Token Strategy (semantic-first, Figma-populated)
 
-A "token" is any reusable design value: color, spacing, radius, type ramp, shadow, etc. The most common cause of drift is the codebase reinventing tokens with "nicer" names. **Do not.** Token names in the React project must match Figma variable names exactly.
+A "token" is any reusable design value: color, spacing, radius, type ramp, shadow, etc. The token layer is defined by **design intent**, not by Figma appearance. Names describe what a color _is for_, not what it _looks like_. Figma values populate the semantic slots; they do not name them.
 
-In practice, modern Figma files often define their color variables using the Tailwind palette directly (e.g. `tailwind colors/cyan/400 = #22D3EE`). When this is the case, the React project should reference the literal Tailwind hex / token directly rather than aliasing it to a project-specific name. This keeps the trace from the Figma variable → the React class line as short as possible.
+### The rule
 
-Every project must maintain a **token map table** in its README listing:
-- Hex value
-- Tailwind palette name (if applicable)
-- Where the token is used in the codebase
+- ❌ `--color-orange-500: #F97316` — naming by appearance. Figma-first. Fragile to rebrands and themes.
+- ✅ `--color-primary: #F97316` — naming by intent. Semantic-first. A brand repaint, an A/B theme, or a consuming app override changes the value without touching any component code.
 
-Example:
+**The `@theme` block must not contain any `--color-<palette-name>-<number>` style tokens, even if components never reference them.** A two-layer setup (palette at the bottom, semantic at the top) looks harmless on paper but has two failure modes:
 
-| Hex | Tailwind | Usage |
-|---|---|---|
-| `#22D3EE` | cyan-400 | SegmentedBar positive band |
-| `#0E7490` | cyan-700 | SegmentedBar negative band |
-| `#F97316` | orange-500 | Brand, page filters background, primary CTA |
-| `#444444` | — | Comparison frame background (custom value) |
+1. **A future contributor sees the palette layer and starts using it** — `bg-gray-100`, `text-orange-500`, etc. — and the semantic-first rule quietly erodes one commit at a time.
+2. **Taras opens `styles.css` during review** and rejects the presence of appearance-named tokens at face value, because the naming contradicts the adjustment he explicitly made (*"semantic layer first, Figma maps into that, not the other way around"*). Whether or not components consume them is beside the point; their existence in `@theme` is the violation.
 
-If a Figma value has no Tailwind equivalent, it goes in the project's `@theme` block in `styles.css` with a name that mirrors the Figma variable verbatim.
+If a semantic token needs a specific hex, **inline it into the semantic token**. Do not expose an appearance-named token layer:
+
+```css
+/* ❌ Wrong — two-layer, appearance-named palette */
+@theme {
+  --color-gray-500: #6b7280;
+  --color-gray-100: #f3f4f6;
+  --color-muted: var(--color-gray-100);
+  --color-muted-foreground: var(--color-gray-500);
+}
+
+/* ✅ Right — single layer, semantic only */
+@theme {
+  --color-muted: #f3f4f6;
+  --color-muted-foreground: #6b7280;
+}
+```
+
+**Grep-verifiable gate:** `grep -E "^\\s*--color-(gray|orange|blue|red|green|yellow|cyan|slate|stone|zinc|violet|indigo|amber|pink|rose|teal|sky|emerald|lime|fuchsia|purple|neutral|warm|cool)-[0-9]+:" packages/ui/src/styles.css` must return zero matches. If it returns any, the operator removes those tokens and inlines their values into the semantic slots that reference them. The Architect Agent runs this grep as part of step 6.e and the Code Reviewer Agent runs it as part of §17F.
+
+Every project ships the following shadcn-standard semantic token set in `packages/ui/src/styles.css` under `@theme`. These are the minimum set; projects add more semantic names (`success`, `warning`, `pending`, domain-specific slots) as Figma requires, never raw color names.
+
+| Token | Semantic role |
+|---|---|
+| `--color-background` | Default page / surface background |
+| `--color-foreground` | Default text on background |
+| `--color-card` | Card surface background |
+| `--color-card-foreground` | Text on card surface |
+| `--color-primary` | Primary CTA / brand action |
+| `--color-primary-foreground` | Text on primary surfaces |
+| `--color-secondary` | Secondary surface / neutral fill |
+| `--color-secondary-foreground` | Text on secondary surfaces |
+| `--color-muted` | Low-emphasis surface (hovers, chips) |
+| `--color-muted-foreground` | Low-emphasis text (labels, placeholders) |
+| `--color-accent` | Accent / link / info highlight |
+| `--color-accent-foreground` | Text on accent surfaces |
+| `--color-destructive` | Error / destructive surface |
+| `--color-destructive-foreground` | Text on destructive surfaces |
+| `--color-border` | Default border color |
+| `--color-input` | Form field border color |
+| `--color-ring` | Focus ring color |
+
+Components consume the resulting Tailwind utility (`bg-primary`, `text-foreground`, `border-border`), never a raw hex or a Tailwind palette name. If a component needs a color not covered by a semantic token, the operator adds a new token rather than inlining a hex.
+
+### How Figma values map in
+
+The Figma file typically uses either a Tailwind palette mode (literal appearance names like `orange-500`) or a variables mode with the designer's own names. Either way, the React project maps those Figma values **into** the semantic slots above:
+
+- Figma `orange-500` (`#F97316`) is the brand action → becomes the **value populating** `--color-primary`.
+- Figma `gray-500` (`#6B7280`) is low-emphasis text → becomes the value populating `--color-muted-foreground`.
+- Figma `red-600` (`#DC2626`) is destructive → becomes the value populating `--color-destructive`.
+
+Every project maintains a **token population table** in its README that documents this mapping. The semantic token names are the stable contract; the Figma values can change without breaking the component layer.
+
+### Font family follows the same rule
+
+The ui package's default `--font-sans` is exposed as a CSS variable (`var(--font-sans-override, "Inter", ...)`) so a consuming Next.js app can override the font stack at the layout root by setting `--font-sans-override` without touching a single component file. This is what makes the install-path validation in §3d pass cleanly against apps that use a different font system.
 
 ---
 
@@ -735,7 +937,12 @@ A chunk or screen is **only** "done" when **all** of these are true:
 - [ ] The Tester Agent's tests cover the chunk and all pass.
 - [ ] The chunk has a Storybook story showing all variants/states (this is the **review surface** required by §2.4).
 - [ ] **Every interactive element in the chunk is composed on top of a shadcn primitive from `packages/ui/src/components/ui/*` per §3c.** No hand-rolled `<select>`, `<input type="checkbox">`, `<button className="...">`, or custom modal wrappers. Verified by grepping the chunk's imports and confirming each interactive element routes through the primitive layer.
+- [ ] **Every color, every spacing, and every border in the chunk references a semantic token (`bg-primary`, `text-foreground`, `border-border`), per §7.** No `text-[#...]`, no `bg-[#...]`, no inline `style={{ color: ... }}`. Grep-verified: `grep -rnE "(text\|bg\|border)-\[#" <chunk file>` returns zero.
+- [ ] **Every file that uses a hook, event handler, or composes a Radix primitive carries `"use client"` at the top per §3d.** This is what lets the chunk drop into a Next.js App Router target without breaking the consumer's build.
 - [ ] **Storybook and the deployed app render the chunk in the same font, from the same shared stylesheet (`packages/ui/src/styles.css`) per §13a.g and §14 rule 5.** If Storybook shows system sans while the app shows Inter (or the brand font), the chunk fails this gate until the font import and global resets are moved into the shared stylesheet.
+- [ ] **Every shadcn primitive under `packages/ui/src/components/ui/` has a matching `.stories.tsx` file in the same folder, per §14 rule 6 and Phase 0 step 6.b2.** Grep-verifiable: the count of primitive source files must equal the count of primitive story files. A primitive without a story fails this gate, regardless of whether any domain component consumes it yet.
+- [ ] **`@theme` in `packages/ui/src/styles.css` contains zero appearance-named palette tokens** (no `--color-gray-500`, `--color-orange-500`, etc.) per §7. Grep-verifiable: `grep -E "^\\s*--color-(gray\|orange\|blue\|red\|green\|yellow\|cyan\|slate\|stone\|zinc\|violet\|indigo\|amber\|pink\|rose\|teal\|sky\|emerald\|lime\|fuchsia\|purple\|neutral\|warm\|cool)-[0-9]+:" packages/ui/src/styles.css` returns zero.
+- [ ] **The install-check harness (`apps/nextjs-install-check/`) builds green with this chunk included AND uses the target app's actual font stack, not Inter, per §3d and Phase 0 step 6.i.** If the chunk adds a new primitive or a new domain component, the harness is updated to render it and `pnpm --filter @kds/nextjs-install-check build` passes. The harness's `layout.tsx` imports the exact `next/font` variables from §15 item 14 (e.g. Montserrat / Merriweather / Marcellus / IBM Plex Mono) — a harness that defaults to Inter alone fails this gate and catches nothing.
 - [ ] The chunk renders identically on the **deployed Vercel preview**, not just locally.
 
 If any box is unchecked, the chunk is not done. No exceptions.
@@ -1056,11 +1263,13 @@ When kicking off a project with this spec, the team lead should also share:
    - A `manifest.json` listing every asset with its Figma node ID so the Verifier can trace each file back to its source. Without this bundle the build will use clearly-styled placeholders that the drift report (§13) flags as "❌ pending."
 7. **Brand fonts** (font family name + license + WOFF2 files if self-hosted, OR a Google Fonts CDN URL if using a public font). The operator wires this into global CSS in step 0 of scaffolding — see §13a.g.
 8. **Figma text styles export** (manually copied table or a plugin export) so the type ramp can be wired 1:1 instead of eyeballed. At minimum: heading sizes, body sizes, label sizes, and the line-heights for each.
-9. **Figma color variables export** (the file's TailwindCSS / Theme / Mode variable mappings) — **REQUIRED on day 1.** Per §3a, no eyeballed hex codes are allowed. The export must list every color variable with its name and hex value. If the file uses Tailwind variables, the operator can reference Tailwind palette directly (e.g. `text-cyan-400`). If it uses a custom token system, the JSON must be checked into the repo as `tokens/colors.json` and the operator wires it into `@theme { ... }` in `styles.css` 1:1, no name changes.
+9. **Figma color variables export** (the file's TailwindCSS / Theme / Mode variable mappings) — **REQUIRED on day 1.** The export must list every color variable with its name and hex value. The operator maps these **into** the project's semantic token layer per §7: the Figma values populate `--color-primary`, `--color-muted`, `--color-accent`, etc. in the `@theme` block, based on the design intent of each Figma value. Do **not** mirror Figma appearance names (`--color-orange-500`, `--color-blue-700`) into the codebase; that's Figma-first and defeats the semantic layer. If the design team has already mapped their Figma variables to semantic roles (primary, secondary, etc.), match those names in the codebase 1:1.
 10. **List of every interactive element with its expected behavior**: which buttons navigate where, which selects fetch what data, which checkboxes are pre-checked. The showcase screen does not need to wire real navigation but it must respect the right default state per §14a.
 11. **Responsive breakpoints if any.** If the design has tablet / mobile variants, link them. If not, confirm the policy from §14b ("fixed-width with horizontal scroll").
 12. **Figma REST API token** — **REQUIRED on day 1.** Mode D (the spec's default) needs a read-scope token for `https://api.figma.com/v1`. The token must have access to the project file. Hand it to the operator via a secure channel (1Password, Bitwarden, Vault, etc.) — **never** committed to the repo. The operator stores it in their local environment as `FIGMA_TOKEN` and uses it in `curl` calls and the MCP server config. If the design team cannot provide a token, the project must fall back to mode B (Chrome + MCP) or mode A (Chrome only) and that must be logged in the drift report. See §3a connection check step 3.
 13. **Figma MCP server bootstrap** — **REQUIRED on day 1.** Confirm with the operator that `figma-developer-mcp` is installed and configured in their `~/.claude.json` under `mcpServers.figma`. If not, the operator runs `npx -y figma-developer-mcp --figma-api-key <token>` once to verify the binary works, then adds it to the Claude Code MCP config and restarts Claude Code. The Architect Agent's connection check (§3a step 2) confirms it. If the MCP server cannot be installed in the operator's environment, the project falls back to mode C (Chrome + REST) or mode A (Chrome only) and that must be logged in the drift report.
+14. **Target application font stack** — **REQUIRED on day 1.** The install-check harness (§3d) only catches useful assumptions if it mirrors the target app's actual font setup. The team lead shares the exact `next/font` declarations the target app uses at its layout root (e.g. `Montserrat`, `Merriweather`, `Marcellus`, `IBM Plex Mono`) so the operator can reproduce them inside `apps/nextjs-install-check/src/app/layout.tsx`. Without this, the harness defaults to Inter and validates nothing about font drop-in.
+15. **Target application repo reference** (read-only snippet is fine) — the target app's `package.json` or at least its `next`, `react`, `tailwindcss`, and any relevant UI/CSS dependency versions. Used to align the install-check harness with the target stack so peer-dep mismatches surface during Phase 2 §6, not at real hand-off.
 
 ---
 
@@ -1206,6 +1415,12 @@ The Code Reviewer Agent must produce this checklist as a written artifact for ev
 - [ ] Tailwind `@source` directive lives in the same stylesheet as `@import "tailwindcss"` (§13a.e). Grep-verified: the built CSS contains at least one known ui-package color (e.g. `grep -c "#F97316" apps/web/dist/assets/index-*.css` returns > 0).
 - [ ] **Zero `lucide-react` imports anywhere in the monorepo** (§3c). Grep-verified: `grep -r "from ['\"]lucide-react['\"]" packages apps` returns zero matches. Same for every other third-party icon library (`react-icons`, `heroicons`, `phosphor-icons`, `tabler-icons`, etc.). Every icon routes through `packages/ui/src/components/icons/Icons.tsx`.
 - [ ] `packages/ui/components.json` does **not** contain an `iconLibrary` key (so future `shadcn add` calls force the manual swap per §3c).
+- [ ] **Zero inline hex values** in any component, story, or screen file. Grep-verified: `grep -rnE "(text\|bg\|border\|fill\|stroke)-\[#" packages/ui/src apps/web/src` returns zero. All colors reference semantic tokens from §7.
+- [ ] **Every file that uses a hook or composes a Radix primitive carries `"use client"`** at the top (§3d). Required for Next.js App Router compatibility.
+- [ ] **`pnpm --filter @kds/nextjs-install-check build` passes** (§3d). If the chunk changed the primitive surface or the exported component list, the install-check harness was updated and rebuilt.
+- [ ] **Every shadcn primitive has a matching Storybook story** (§14 rule 6 + Phase 0 step 6.b2). Grep-verified: `ls packages/ui/src/components/ui/*.tsx \| grep -v '\\.stories\\.' \| grep -v '\\.test\\.' \| wc -l` equals `ls packages/ui/src/components/ui/*.stories.tsx \| wc -l`. Mismatch = primitive without a story = reject.
+- [ ] **`@theme` has zero appearance-named palette tokens** (§7). Grep-verified: `grep -E "^\\s*--color-(gray\|orange\|blue\|red\|green\|yellow\|cyan\|slate\|stone\|zinc\|violet\|indigo\|amber\|pink\|rose\|teal\|sky\|emerald\|lime\|fuchsia\|purple\|neutral\|warm\|cool)-[0-9]+:" packages/ui/src/styles.css` returns zero.
+- [ ] **Install-check harness uses the target app's actual font stack, not Inter-only** (§3d + Phase 0 step 6.i). Grep-verified: `apps/nextjs-install-check/src/app/layout.tsx` imports at least one of the `next/font` families listed in §15 item 14. A harness whose only imported font is `Inter` fails this check unless the target app actually uses Inter (confirmed with the team lead).
 
 ### C. Test coverage
 - [ ] Test file present
@@ -1280,8 +1495,17 @@ Run this quick audit on the existing repo to see which fixes apply to you. If an
 | c. shadcn primitive layer | `ls packages/ui/src/components/ui 2>/dev/null` | Directory does not exist, or exists but has fewer than the §3c baseline primitives. |
 | d. Hand-rolled interactive elements | `grep -rn "input type=\"checkbox\"\\|<select" packages/ui/src/components --exclude-dir=ui` | Any matches outside `packages/ui/src/components/ui/`. |
 | e. `lucide-react` in the tree | `grep -rn "from ['\"]lucide-react['\"]" packages apps` | Any matches. |
-| f. Duplicated inline icon or logo SVGs | `grep -rn "<svg " packages/ui/src/components --exclude-dir=icons --exclude-dir=ui --exclude-dir=chart --exclude-dir=segmented-bar` | Any matches outside the allowlisted folders (raw SVG is only allowed in `icons/`, the shadcn `ui/` layer, and the `chart`/`segmented-bar` primitives that *are* SVGs). |
+| f. Duplicated inline icon or logo SVGs | `grep -rn "<svg " packages/ui/src/components --exclude-dir=icons --exclude-dir=ui --exclude-dir=chart --exclude-dir=segmented-bar` | Any matches outside the allowlisted folders. |
 | g. Changesets | `ls .changeset/config.json 2>/dev/null` | File does not exist. |
+| **h. Semantic token layer (Phase 2)** | `grep -E "^\\s*--color-(background\|foreground\|primary\|muted\|accent\|border)" packages/ui/src/styles.css` | Any of the six listed tokens is missing from the `@theme` block in `styles.css`. |
+| **i. Inline hex in components (Phase 2)** | `grep -rnE "(text\|bg\|border\|fill\|stroke\|ring)-\[#" packages/ui/src apps/web/src` | Any matches. Every color must reference a semantic token, not a raw hex. |
+| **j. `"use client"` directives (Phase 2)** | `grep -L "use client" packages/ui/src/components/ui/*.tsx \| grep -v stories \| grep -v -E "(card\|badge\|input)\.tsx"` | Any of the Radix-composing primitives (button, select, checkbox, collapsible, label, separator, switch, dropdown-menu) is missing the directive at the top. |
+| **k. Font decoupled from Inter (Phase 2)** | `grep "font-sans-override" packages/ui/src/styles.css` | No match — the `--font-sans` token does not defer to `--font-sans-override`, so consuming apps cannot override the font stack. |
+| **l. Install-check harness (Phase 2)** | `ls apps/nextjs-install-check 2>/dev/null` | Directory does not exist. The consuming-app install path is unvalidated. |
+| **m. `INSTALL.md` at repo root (Phase 2)** | `ls INSTALL.md 2>/dev/null` | File does not exist. The consuming application's team has no step-by-step guide for dropping `@kds/ui` into their app. |
+| **n. One Storybook story per primitive** | Count non-test, non-story `.tsx` files under `packages/ui/src/components/ui/` and compare to the count of `*.stories.tsx` files in the same folder | Counts differ. A primitive without a story defeats §14 rule 6 and leaves the **Primitives/** section of Storybook missing entries. |
+| **o. Install-check harness uses target app font stack** | `grep -E "Montserrat\\|Merriweather\\|Marcellus\\|IBM_Plex_Mono\\|<target app's actual fonts>" apps/nextjs-install-check/src/app/layout.tsx` | No match — harness defaults to Inter or another generic font, which validates nothing about real drop-in. |
+| **p. No appearance-named palette tokens in `@theme`** | `grep -E "^\\s*--color-(gray\|orange\|blue\|red\|green\|yellow\|cyan\|slate\|stone\|zinc\|violet\|indigo\|amber\|pink\|rose\|teal\|sky\|emerald\|lime\|fuchsia\|purple\|neutral\|warm\|cool)-[0-9]+:" packages/ui/src/styles.css` | Any match. Palette-named tokens in `@theme` violate §7's semantic-first rule even if no component consumes them. |
 
 Write down which checks failed. Each failed check maps to exactly one step below.
 
@@ -1384,22 +1608,113 @@ Goal: a `.changeset/config.json` file exists, configured for no-publish mode.
 3. Add two root `package.json` scripts: `"changeset": "changeset"` and `"changeset:version": "changeset version"`.
 4. Run `pnpm changeset --empty` once to confirm the CLI works end to end.
 
+#### Step 8 — Migrate to the semantic token layer (if check 19.1.h or 19.1.i failed)
+
+Goal: every color, border, and background in the subset references a semantic token, not a raw hex or a Figma palette name. This is the Phase 2 adjustment the CTO asked for on the first pass review. See §7 for the full strategy.
+
+1. Open `packages/ui/src/styles.css`. In the `@theme` block, add the shadcn-standard semantic tokens from §7. At minimum: `--color-background`, `--color-foreground`, `--color-card`, `--color-card-foreground`, `--color-primary`, `--color-primary-foreground`, `--color-secondary`, `--color-secondary-foreground`, `--color-muted`, `--color-muted-foreground`, `--color-accent`, `--color-accent-foreground`, `--color-destructive`, `--color-destructive-foreground`, `--color-border`, `--color-input`, `--color-ring`. Populate each one with the Figma value that represents that semantic role today.
+2. If the project has state colors (success, warning, pending, etc.) or domain-specific surfaces (accent-subtle, comparison-frame-bg, etc.), add them next to the core set. Name them by intent, not by appearance.
+3. Run the grep audit from check 19.1.i: `grep -rnE "(text|bg|border|fill|stroke|ring)-\[#" packages/ui/src apps/web/src`. For every match, replace the inline hex with the matching semantic Tailwind utility (`bg-primary`, `text-foreground`, `border-border`, etc.). If no token maps cleanly, go back to step 1 and add one — never inline a new hex.
+4. Repeat the grep until it returns zero matches.
+5. Confirm `pnpm build && grep -c "#F97316" apps/web/dist/assets/index-*.css` returns > 0. If it does, the tokens resolved correctly at build time.
+
+#### Step 9 — Add `"use client"` directives (if check 19.1.j failed)
+
+Goal: every file that uses a React hook or composes a Radix primitive carries `"use client"` so the components render in a Next.js App Router Server Component target without the consumer's build failing. This is the single most common install-path bug on Next.js targets. See §3d.
+
+1. Add `"use client";` as the first line (above all imports) of every file under `packages/ui/src/components/ui/**` that imports from `@radix-ui/react-*` (button, select, checkbox, collapsible, label, separator, switch, dropdown-menu). Pure helper primitives without Radix (card, badge, input) do not need the directive.
+2. Add `"use client";` to every domain component under `packages/ui/src/components/` that uses `useState`, `useId`, `useRef`, `useEffect`, `useCallback`, `useMemo`, `useReducer`, or an event handler (`onClick`, `onChange`, etc.).
+3. Run `pnpm typecheck` to confirm the directive placement didn't break any imports.
+
+#### Step 10 — Decouple font-family from Inter (if check 19.1.k failed)
+
+Goal: the ui package's `--font-sans` token defers to a `--font-sans-override` CSS variable so a consuming Next.js app can override the font stack at its layout root without touching any component. See §7.
+
+1. In `packages/ui/src/styles.css`, change the `--font-sans` declaration in `@theme` to: `--font-sans: var(--font-sans-override, "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif);`.
+2. Confirm `html, body, #root` in the same file uses `font-family: var(--font-sans);` rather than a hard-coded family.
+3. Open `pnpm storybook` and confirm the reference font is still Inter (the fallback in the `var()` chain).
+
+#### Step 11 — Build the install-check harness (if check 19.1.l failed)
+
+Goal: a second workspace app, `apps/nextjs-install-check/`, that proves the design system drops into a Next.js target with zero config mirroring. See §3d for what the harness must prove.
+
+1. Create `apps/nextjs-install-check/` as a minimal Next.js 15 App Router project. Its `package.json` depends on `"@kds/ui": "workspace:*"`.
+2. Mirror the target app's font setup: declare `next/font` variables for whatever fonts the target app uses (for the reference project: Montserrat, Merriweather, Marcellus, IBM Plex Mono) and apply them to `body` className at the layout root.
+3. In `src/app/layout.tsx`, import the stylesheets in this exact order: `@kds/ui/styles.css` first, `./globals.css` second.
+4. In `src/app/globals.css`, override the design system's font fallback: `:root { --font-sans-override: var(--font-montserrat), var(--font-merriweather), system-ui, sans-serif; }`.
+5. In `src/app/page.tsx`, render a representative subset: at least one atom (e.g. `Button` + `Input` + `Checkbox`), at least one organism (e.g. `BidsTableCard`), and at least one of each primitive Taras called out (`Card`, `Label`, `Select`, `Checkbox`, `Switch`, `DropdownMenu`).
+6. Run `pnpm --filter @kds/nextjs-install-check build`. The build must pass with zero console errors, zero missing peer deps, and zero Server/Client boundary errors. If any Radix-composing primitive is missing `"use client"`, the build fails here — loop back to Step 9.
+7. Run `pnpm --filter @kds/nextjs-install-check dev` and open http://localhost:3100. Every component must render with the target app's font stack (not Inter) and with the correct semantic tokens.
+
+#### Step 12 — Ship `INSTALL.md` at repo root (if check 19.1.m failed)
+
+Goal: a single file at the repo root that walks the consuming application's team through the exact steps to drop `@kds/ui` into their Next.js app with zero config mirroring.
+
+1. Create `INSTALL.md` at the repo root.
+2. Include the 10 sections required by §3d: Prerequisites, Install the package, `next.config.mjs`, Layout import order, `next/font` setup, `--font-sans-override` override, Optional token overrides, Component usage example, Common failure modes and fixes table, Reference harness link.
+3. Cross-reference the install-check harness at `apps/nextjs-install-check/` so the consuming team has both a written guide and a runnable reference.
+
+#### Step 13 — Add a Storybook story per primitive (if check 19.1.n failed)
+
+Goal: every file under `packages/ui/src/components/ui/*.tsx` (non-test, non-story) has a matching `.stories.tsx` sibling file. This is what makes **Primitives/** a reviewable section in Storybook.
+
+1. List every primitive source file: `ls packages/ui/src/components/ui/*.tsx | grep -v '\.stories\.' | grep -v '\.test\.'`.
+2. For every one that does not have a matching `<name>.stories.tsx` sibling, create one with `title: "Primitives/<PrimitiveName>"` and at least a `Default` story rendering the primitive in its default variant. Add more stories for variants and states as the primitive supports them.
+3. Run `pnpm build-storybook`. Confirm the **Primitives/** section in the built Storybook lists every primitive.
+4. Re-run check 19.1.n. Counts must match.
+
+#### Step 14 — Fix install-check harness to use the target app's font stack (if check 19.1.o failed)
+
+Goal: the install-check harness mirrors the target app's actual `next/font` setup so drop-in is genuinely validated, not faked with Inter.
+
+1. Open `apps/nextjs-install-check/src/app/layout.tsx`. If it imports only `Inter` from `next/font/google`, rewrite the file.
+2. Replace the font imports with the exact `next/font` families the target app uses (from §15 item 14 — for the reference project that's `Montserrat`, `Merriweather`, `Marcellus`, `IBM_Plex_Mono`).
+3. Declare each font's CSS variable (`--font-montserrat`, `--font-merriweather`, etc.) and apply all variables to `<body>` className.
+4. Open `apps/nextjs-install-check/src/app/globals.css` and update `--font-sans-override` to reference the new variables: `--font-sans-override: var(--font-montserrat), var(--font-merriweather), system-ui, sans-serif;`.
+5. Run `pnpm --filter @kds/nextjs-install-check build`. If any ui-package component hard-codes `font-sans` or relies on Inter metrics, the build or the rendered output surfaces it now — fix the component, not the harness.
+6. Open http://localhost:3100 via `pnpm --filter @kds/nextjs-install-check dev`. Every component must render in the target app's fonts, not Inter.
+
+#### Step 15 — Remove appearance-named palette tokens from `@theme` (if check 19.1.p failed)
+
+Goal: `@theme` contains only semantic tokens. No `--color-gray-500`, `--color-orange-500`, or any other palette-named slot.
+
+1. Run the check: `grep -E "^\\s*--color-(gray\|orange\|blue\|red\|green\|yellow\|cyan\|slate\|stone\|zinc\|violet\|indigo\|amber\|pink\|rose\|teal\|sky\|emerald\|lime\|fuchsia\|purple\|neutral\|warm\|cool)-[0-9]+:" packages/ui/src/styles.css`. List every offending line.
+2. For each offending token, find every semantic token in the same file that references it via `var(--color-<palette>-<n>)`. Inline the literal hex value directly into the semantic token and delete the palette-named declaration.
+3. Example:
+   ```css
+   /* Before */
+   --color-gray-500: #6b7280;
+   --color-muted-foreground: var(--color-gray-500);
+
+   /* After */
+   --color-muted-foreground: #6b7280;
+   ```
+4. Re-run the grep. Zero matches.
+5. Run `pnpm build && grep -c "#6b7280\|#f97316" apps/web/dist/assets/index-*.css` (use whatever hex values you just inlined). Counts must still be > 0 — proves the semantic tokens resolve correctly at build time.
+6. Run `pnpm --filter @kds/nextjs-install-check build`. Must still pass.
+
 ### 19.3 Re-verify against the spec after migration
 
 After every failed check from §19.1 has been addressed, re-run the full verification pass:
 
-1. `pnpm typecheck` — clean.
+1. `pnpm typecheck` — clean across all workspace projects.
 2. `pnpm test` — all existing tests pass, nothing regressed during the rewire.
-3. `pnpm build` — clean build.
+3. `pnpm build` — clean build of `apps/web`.
 4. `pnpm build-storybook` — clean Storybook build.
-5. `grep -c "#F97316" apps/web/dist/assets/index-*.css` — returns > 0.
-6. `grep -rn "from ['\"]lucide-react['\"]" packages apps` — returns zero.
-7. `grep -rn "<select\\|<input type=\"checkbox\"" packages/ui/src/components --exclude-dir=ui` — returns zero.
-8. Open `pnpm dev` and `pnpm storybook` in two browser tabs. The rendered font, colors, and components must match pixel-for-pixel.
-9. Run the §18 Per-chunk Acceptance Gates against **every existing chunk**, not just the new work. Any chunk that fails a gate goes back to the Builder.
-10. Add a row to `DRIFT_REPORT.md` noting the migration date and which §19.1 checks were addressed.
+5. `pnpm --filter @kds/nextjs-install-check build` — clean build of the install-check harness (Phase 2).
+6. `grep -c "#F97316" apps/web/dist/assets/index-*.css` — returns > 0.
+7. `grep -rn "from ['\"]lucide-react['\"]" packages apps` — returns zero.
+8. `grep -rn "<select\\|<input type=\"checkbox\"" packages/ui/src/components --exclude-dir=ui` — returns zero.
+9. `grep -rnE "(text\|bg\|border)-\[#" packages/ui/src apps/web/src` — returns zero (Phase 2).
+10. `ls packages/ui/src/components/ui/*.tsx | grep -v '\.stories\.' | grep -v '\.test\.' | wc -l` equals `ls packages/ui/src/components/ui/*.stories.tsx | wc -l` — every primitive has a story (Phase 2).
+11. `grep -E "^\\s*--color-(gray\|orange\|blue\|red\|green\|yellow\|cyan\|slate\|stone\|zinc\|violet\|indigo\|amber\|pink\|rose\|teal\|sky\|emerald\|lime\|fuchsia\|purple\|neutral\|warm\|cool)-[0-9]+:" packages/ui/src/styles.css` — returns zero (Phase 2).
+12. `grep -E "<target-app-fonts>" apps/nextjs-install-check/src/app/layout.tsx` — returns at least one match. Inter-only harness fails (Phase 2).
+13. Open `pnpm dev` and `pnpm storybook` in two browser tabs. The rendered font, colors, and components must match pixel-for-pixel.
+14. Open http://localhost:3100 (the install-check harness) and visually confirm every rendered component uses the target app's font, not Inter (Phase 2).
+15. Run the §18 Per-chunk Acceptance Gates against **every existing chunk**, not just the new work. Any chunk that fails a gate goes back to the Builder.
+16. Add a row to `DRIFT_REPORT.md` noting the migration date and which §19.1 checks were addressed.
 
-If all ten pass, the existing project is now spec-compliant and can continue in Phase 1 (§6) for any remaining screens using the current spec instead of the older version it was scaffolded against.
+If all sixteen pass, the existing project is now spec-compliant and can continue in Phase 1 (§6) for any remaining screens using the current spec instead of the older version it was scaffolded against.
 
 ### 19.4 Migration anti-patterns (do not do these)
 
@@ -1407,7 +1722,12 @@ If all ten pass, the existing project is now spec-compliant and can continue in 
 - ❌ **Apply all seven steps in one commit.** The point of migrating step by step is to keep the tree green between each step so you can bisect if something breaks.
 - ❌ **Skip the post-`shadcn add` lucide cleanup.** If you leave lucide imports in, Step 5 will look like it passed (fewer matches) but the codebase will still have them. Always run the cleanup as part of Step 3.
 - ❌ **Rewire every domain component in a single giant diff.** Do one per commit. Giant rewire PRs are unreviewable and hide regressions.
-- ❌ **Update the spec version the project is tracking before finishing the migration.** If the project's README says "built against spec version X," only bump that reference after §19.3's ten-check verification pass.
+- ❌ **Name semantic tokens by appearance** (e.g. `--color-orange-500`, `--color-blue-700`). Phase 2's entire point is that names describe design intent (`--color-primary`, `--color-accent`), not Figma appearance. If you skip Step 8 or half-migrate with appearance-named tokens, the consuming app cannot swap the palette without a codebase-wide rename.
+- ❌ **Skip Step 9 (`"use client"` directives) thinking "the app already works on localhost."** The install-check harness is a Next.js App Router build, which is the only environment that surfaces missing `"use client"` directives. Skipping Step 9 means the harness fails at Step 11 and you loop back anyway.
+- ❌ **Build the install-check harness against Inter instead of the target app's actual font stack.** The harness exists to catch assumptions that don't hold in the real target app. If the harness uses Inter, it catches nothing useful. This is the single most common failure mode of the install-check step and the pipeline is required to grep-reject it (step 6.i + §17F).
+- ❌ **Ship a primitive without a Storybook story.** "We'll add the story later" becomes "the primitive ships without being independently reviewable" which becomes "Taras opens Storybook, sees no **Primitives/** section, and rejects the delivery." Every `.tsx` in `components/ui/` must have a `.stories.tsx` sibling in the same commit (Phase 0 step 6.b2, §14 rule 6).
+- ❌ **Declare appearance-named palette tokens in `@theme`** (e.g. `--color-gray-500`, `--color-orange-100`) even as a "hidden internal palette" that components don't reference. Their existence is the violation. Inline the hex values directly into the semantic tokens instead (§7 + §19 Step 15).
+- ❌ **Update the spec version the project is tracking before finishing the migration.** If the project's README says "built against spec version X," only bump that reference after §19.3's full verification pass (now 16 checks, including the Phase 2 additions).
 
 > **The rule:** a migrated project should be byte-for-byte indistinguishable from a project that was scaffolded fresh against the current spec. If there is any visible difference between a migrated chunk and the same chunk scaffolded from scratch, the migration is not done.
 

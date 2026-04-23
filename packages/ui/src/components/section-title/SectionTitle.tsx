@@ -2,13 +2,13 @@ import { type ElementType, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
 /**
- * Shared blue bold section heading. Matches the typographic style used
+ * Shared bold section heading. Matches the typographic style used
  * for `BlockContainer` labels and `ModalCard` titles in the Figma frame:
- *   `text-xl font-bold tracking-tight text-[#3B82F6]`
+ *   `text-xl font-bold tracking-tight text-accent`
  *
- * Previously this exact class string was duplicated in multiple domain
- * components. Centralizing it here means a single edit when the design
- * team updates the section-heading type style.
+ * Centralizing this here means a single edit when the design team
+ * updates the section-heading type style. Color is driven by the
+ * semantic accent token, not a raw hex.
  */
 
 type SectionTitleSize = "md" | "lg";
@@ -40,7 +40,7 @@ export function SectionTitle({
     <Comp
       className={cn(
         SIZE_CLASSES[size],
-        "font-bold tracking-tight text-[#3B82F6]",
+        "font-bold tracking-tight text-accent",
         className
       )}
     >

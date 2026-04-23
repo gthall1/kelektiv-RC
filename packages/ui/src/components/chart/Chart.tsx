@@ -60,7 +60,7 @@ export function Chart({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      className={cn("text-[#1F2937]", className)}
+      className={cn("text-foreground", className)}
       role="img"
       aria-label="Radar comparison chart"
     >

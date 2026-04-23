@@ -1,18 +1,19 @@
+"use client";
+
 import { StarIcon, MoreHorizontalIcon } from "../icons/Icons";
+import { Card } from "../ui/card";
 import { Button } from "../ui/button";
 import { cn } from "../../lib/cn";
 
 /**
- * ComparisonBids_ContractorHeader — white card displaying a contractor's
- * brand logo, two action icons (favourite + more), and a submission timestamp.
+ * ComparisonBids_ContractorHeader — card displaying a contractor's
+ * brand logo, two action buttons (favourite + more), and a timestamp.
  *
- * Mirrors Figma node 9966:274007 (237 × 156, white bg, vertical flow gap 16).
- * 10 sibling instances exist in the file with different contractors — they
- * are data variants of this same structure, exposed via the props below.
+ * Mirrors Figma node 9966:274007 (237 × 156). 10 sibling instances
+ * exist in the file with different contractors, exposed as data variants.
  *
- * Built on shared components:
- *   - StarIcon, MoreHorizontalIcon from components/icons/Icons.tsx (single source)
- *   - Button variant="outline" size="icon" from the shadcn primitive layer (§3c)
+ * Built on shared primitives (shadcn Card, shadcn Button with size="icon")
+ * and semantic tokens only. No raw hex values.
  */
 
 export interface ContractorHeaderProps {
@@ -39,12 +40,7 @@ export function ContractorHeader({
   className,
 }: ContractorHeaderProps) {
   return (
-    <div
-      className={cn(
-        "flex w-[237px] flex-col gap-4 rounded-md border border-[#E5E7EB] bg-white p-3",
-        className
-      )}
-    >
+    <Card className={cn("flex w-[237px] flex-col gap-4 p-3", className)}>
       {/* Top row: logo + icon column */}
       <div className="flex items-start gap-2">
         <div className="flex h-[88px] flex-1 items-center justify-center overflow-hidden">
@@ -55,7 +51,7 @@ export function ContractorHeader({
               className="max-h-full max-w-full object-contain"
             />
           ) : (
-            <span className="text-center text-sm font-bold text-[#1F2937]">
+            <span className="text-center text-sm font-bold text-foreground">
               {contractorName}
             </span>
           )}
@@ -70,7 +66,7 @@ export function ContractorHeader({
           >
             <StarIcon
               filled={starred}
-              className="h-5 w-5 text-[#F97316]"
+              className="h-5 w-5 text-primary"
               strokeWidth={2}
             />
           </Button>
@@ -81,13 +77,13 @@ export function ContractorHeader({
             aria-label="More options"
             className="h-8 w-8"
           >
-            <MoreHorizontalIcon className="h-5 w-5 text-[#1F2937]" />
+            <MoreHorizontalIcon className="h-5 w-5 text-foreground" />
           </Button>
         </div>
       </div>
 
       {/* Bottom: submitted timestamp */}
-      <p className="text-xs font-medium text-[#6B7280]">{submittedLabel}</p>
-    </div>
+      <p className="text-xs font-medium text-muted-foreground">{submittedLabel}</p>
+    </Card>
   );
 }

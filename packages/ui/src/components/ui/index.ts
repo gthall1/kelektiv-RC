@@ -28,3 +28,21 @@ export {
 } from "./card";
 export { Badge, badgeVariants, type BadgeProps } from "./badge";
 export { Separator } from "./separator";
+export { Input, type InputProps } from "./input";
+export { Switch } from "./switch";
+export {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuGroup,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuRadioGroup,
+} from "./dropdown-menu";

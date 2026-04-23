@@ -1,25 +1,27 @@
+"use client";
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-[#171717] text-white shadow-sm hover:bg-[#0A0A0A] focus-visible:ring-[#171717]",
+          "bg-foreground text-background shadow-sm hover:bg-foreground/90",
         primary:
-          "bg-[#F97316] text-white shadow-sm hover:bg-[#EA580C] focus-visible:ring-[#F97316]",
+          "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
         secondary:
-          "bg-white text-[#0F2A3E] shadow-sm hover:bg-[#F3F4F6] focus-visible:ring-white",
+          "bg-background text-secondary shadow-sm hover:bg-muted",
         outline:
-          "border border-[#D1D5DB] bg-white text-[#374151] shadow-sm hover:bg-[#F3F4F6] focus-visible:ring-[#3B82F6]",
-        ghost:
-          "text-[#374151] hover:bg-[#F3F4F6] hover:text-[#111827] focus-visible:ring-[#3B82F6]",
-        link:
-          "text-[#3B82F6] underline-offset-4 hover:underline focus-visible:ring-[#3B82F6]",
+          "border border-input bg-background text-foreground shadow-sm hover:bg-muted",
+        ghost: "text-foreground hover:bg-muted hover:text-foreground",
+        link: "text-accent underline-offset-4 hover:underline",
+        destructive:
+          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
       },
       size: {
         sm: "h-9 px-4 text-sm",

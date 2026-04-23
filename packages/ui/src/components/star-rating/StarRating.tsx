@@ -1,3 +1,5 @@
+"use client";
+
 import { StarIcon } from "../icons/Icons";
 import { cn } from "../../lib/cn";
 
@@ -8,12 +10,14 @@ import { cn } from "../../lib/cn";
  *   <StarRating value={4.5} showValue />
  *
  * Interactive (BlockContainer / RateColumn):
- *   <StarRating value={rating} onChange={setRating} size="lg" emptyColor="text-[#D1D5DB]" />
+ *   <StarRating value={rating} onChange={setRating} size="lg" />
  *
- * Consolidates the two near-duplicate rating implementations that previously
- * lived inline in BidsTableCard and BlockContainer, and routes them through
+ * Consolidates the two near-duplicate rating implementations. Routes through
  * the shared StarIcon from components/icons/Icons.tsx so there is exactly
  * one place to swap the Figma-exported glyph when the asset bundle lands.
+ *
+ * Styling flows from semantic tokens (text-primary for filled stars,
+ * text-input for empty stars) — no raw hex.
  */
 
 export interface StarRatingProps {
@@ -25,9 +29,9 @@ export interface StarRatingProps {
   size?: "sm" | "md" | "lg";
   /** When provided, the component renders interactive star buttons. */
   onChange?: (next: number) => void;
-  /** Filled star color. Defaults to the brand orange. */
+  /** Filled star color class. Defaults to the semantic primary color. */
   filledColor?: string;
-  /** Empty star color. Defaults to transparent with orange stroke. */
+  /** Empty star color class. Defaults to the input/border token. */
   emptyColor?: string;
   /** Show a "4.5/5" numeric label after the stars. */
   showValue?: boolean;
@@ -53,8 +57,8 @@ export function StarRating({
   max = 5,
   size = "md",
   onChange,
-  filledColor = "text-[#F97316]",
-  emptyColor = "text-[#D1D5DB]",
+  filledColor = "text-primary",
+  emptyColor = "text-input",
   showValue = false,
   className,
   label,
@@ -81,7 +85,7 @@ export function StarRating({
                 aria-checked={filled}
                 aria-label={`Rate ${i + 1} stars`}
                 onClick={() => onChange?.(i + 1)}
-                className="transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                className="transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <StarIcon filled={filled} className={iconClass} />
               </button>
@@ -91,7 +95,7 @@ export function StarRating({
         })}
       </div>
       {showValue ? (
-        <span className={cn("font-semibold text-[#374151]", LABEL_SIZE[size])}>
+        <span className={cn("font-semibold text-muted-foreground", LABEL_SIZE[size])}>
           {value.toFixed(1)}/{max}
         </span>
       ) : null}
