@@ -540,6 +540,13 @@ You verify the **smallest unit first**, then assemble upward. A screen is only "
 > **Hard-won lesson:** It is tempting, on a long screen, to "build all the chunks at structural fidelity, then polish everything at the end." **Do not do this.** Polishing 13 chunks at the end of a run is more expensive than polishing 13 chunks one at a time, because each chunk's Verifier loop is short and self-contained, while a final pass across an entire screen has to re-establish context for every component. Strict per-chunk verification is the cheap path, not the expensive one.
 
 ---
+**DISCREPTANCIES DISCOVERED**
+* Make sure `curl` command is in "deny" list in any of your .claude/settings.json
+* The only way to provide env var to Claude is via terminal command `$> export FIGMA_TOKEN=...`
+* Safety: Create a new Chrome profile (e.g. RC Dev) - install Claude Chrome extension only under that profile. Login to Figma. Open Claude extension chat - login to Anthropic. Start Claud Code with `$> claude --chrome` - it should open a new window with 'Claude (MCP)' tab group {periodically there will be a permision popup - ""Claude" started debugging this browser"} https://code.claude.com/docs/en/chrome
+* Agent installed `Big Shoulders Display` font. Need to curate Figma fonts vs the App, might get too heavy if we need to add font download just for couple of digits. Converting to SVG Icon might be a better path. Unless this is a good asset just for numericals.
+* Per 6.b radix primitives are fallback if shadcn equivalent not found but it does https://ui.shadcn.com/docs/components/radix/progress
+* Not sure what this `SimilarProjectIcon` in Icons.tsx is all about?
 
 ## 6. The End-to-End Workflow
 

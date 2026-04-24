@@ -1,5 +1,10 @@
 export { cn } from "./lib/cn";
 export * from "./components/icons/Icons";
+export { ProjectStepCard } from "./components/project-step-card/ProjectStepCard";
+export type {
+  ProjectStepCardProps,
+  ProjectStepStatus,
+} from "./components/project-step-card/ProjectStepCard";
 
 /* shadcn/ui primitive layer (§3c) */
 export * from "./components/ui";

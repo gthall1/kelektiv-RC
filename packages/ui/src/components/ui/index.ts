@@ -30,6 +30,7 @@ export { Badge, badgeVariants, type BadgeProps } from "./badge";
 export { Separator } from "./separator";
 export { Input, type InputProps } from "./input";
 export { Switch } from "./switch";
+export { Progress } from "./progress";
 export {
   DropdownMenu,
   DropdownMenuTrigger,
