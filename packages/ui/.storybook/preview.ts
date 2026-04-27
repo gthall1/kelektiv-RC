@@ -1,23 +1,35 @@
-import type { Preview } from "@storybook/react";
+import type { Preview } from "@storybook/react-vite";
 import "../src/styles.css";
 
 const preview: Preview = {
   parameters: {
-    backgrounds: {
-      default: "comparison-frame",
-      values: [
-        { name: "comparison-frame", value: "#444444" },
-        { name: "white", value: "#FFFFFF" },
-      ],
-    },
+      options: {
+        // 👇 Default options
+        dark: { name: "Dark", value: "#444" },
+        light: { name: "Light", value: "#F7F9F2" },
+        // 👇 Add your own
+        "comparison-frame": { name: "comparison-frame", value: "#444444" },
+        white: { name: "White", value: "#FFFFFF" },
+      },
+      initialGlobals: {
+        // 👇 Set the initial background color
+        backgrounds: { value: "comparison-frame" },
+      },
+    // backgrounds: {
+    //   options: {
+    //     "comparison-frame": { name: "comparison-frame", value: "#444444" },
+    //     white: { name: "white", value: "#FFFFFF" }
+    //   }
+    // },
     controls: {
       matchers: {
         color: /(background|color)$/i,
         date: /Date$/i,
       },
     },
-    layout: "centered",
+    layout: "padded",
   },
+
 };
 
 export default preview;
