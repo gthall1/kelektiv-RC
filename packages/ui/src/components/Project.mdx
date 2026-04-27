@@ -1,0 +1,276 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="RC | Project" />
+
+<div className="sb-container">
+  <div className='sb-section-title'>
+    # RC | Project
+
+    This is the UI components workspace for Renovation Central project.
+  </div>
+
+  <h2>Component Inventory</h2>
+
+  <table className="sb-inv-summary">
+    <thead><tr><th>Category</th><th>Storybook path</th><th>Components</th><th>Stories</th></tr></thead>
+    <tbody>
+      <tr><td>Primitives</td><td><code>Primitives/</code></td><td>11</td><td>34</td></tr>
+      <tr><td>Shared</td><td><code>Shared/</code></td><td>4</td><td>13</td></tr>
+      <tr><td>Comparison Components</td><td><code>Comparison Components/</code></td><td>11</td><td>22</td></tr>
+      <tr><td>Design System / Organisms</td><td><code>Design System/Organisms/</code></td><td>1</td><td>12</td></tr>
+      <tr><td><strong>Total</strong></td><td></td><td><strong>27</strong></td><td><strong>81</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Primitives — <code>Primitives/*</code></h3>
+  <p>Shadcn/Radix primitives · <code>src/components/ui/</code></p>
+  <table className="sb-inv-table">
+    <thead><tr><th>Component</th><th>Source path</th><th>Stories</th></tr></thead>
+    <tbody>
+      <tr><td>Badge</td><td><code>src/components/ui/badge.tsx</code></td><td>6</td></tr>
+      <tr><td>Button</td><td><code>src/components/ui/button.tsx</code></td><td>8</td></tr>
+      <tr><td>Card</td><td><code>src/components/ui/card.tsx</code></td><td>1</td></tr>
+      <tr><td>Checkbox</td><td><code>src/components/ui/checkbox.tsx</code></td><td>4</td></tr>
+      <tr><td>Collapsible</td><td><code>src/components/ui/collapsible.tsx</code></td><td>1</td></tr>
+      <tr><td>DropdownMenu</td><td><code>src/components/ui/dropdown-menu.tsx</code></td><td>2</td></tr>
+      <tr><td>Input</td><td><code>src/components/ui/input.tsx</code></td><td>4</td></tr>
+      <tr><td>Label</td><td><code>src/components/ui/label.tsx</code></td><td>1</td></tr>
+      <tr><td>Select</td><td><code>src/components/ui/select.tsx</code></td><td>1</td></tr>
+      <tr><td>Separator</td><td><code>src/components/ui/separator.tsx</code></td><td>2</td></tr>
+      <tr><td>Switch</td><td><code>src/components/ui/switch.tsx</code></td><td>4</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Shared — <code>Shared/*</code></h3>
+  <p>Shared utility components · <code>src/components/</code></p>
+  <table className="sb-inv-table">
+    <thead><tr><th>Component</th><th>Source path</th><th>Stories</th></tr></thead>
+    <tbody>
+      <tr><td>BrightBuildLogo</td><td><code>src/components/placeholder-logo/BrightBuildLogo.tsx</code></td><td>2</td></tr>
+      <tr><td>IconText</td><td><code>src/components/icon-text/IconText.tsx</code></td><td>3</td></tr>
+      <tr><td>SectionTitle</td><td><code>src/components/section-title/SectionTitle.tsx</code></td><td>4</td></tr>
+      <tr><td>StarRating</td><td><code>src/components/star-rating/StarRating.tsx</code></td><td>4</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Comparison Components — <code>Comparison Components/*</code></h3>
+  <p>Bid comparison UI · <code>src/components/</code></p>
+  <table className="sb-inv-table">
+    <thead><tr><th>Component</th><th>Source path</th><th>Stories</th></tr></thead>
+    <tbody>
+      <tr><td>BidsTableCard</td><td><code>src/components/bids-table-card/BidsTableCard.tsx</code></td><td>1</td></tr>
+      <tr><td>BlockContainer</td><td><code>src/components/block-container/BlockContainer.tsx</code></td><td>2</td></tr>
+      <tr><td>BlockRow</td><td><code>src/components/block-row/BlockRow.tsx</code></td><td>4</td></tr>
+      <tr><td>Chart</td><td><code>src/components/chart/Chart.tsx</code></td><td>1</td></tr>
+      <tr><td>ComparisonFooter</td><td><code>src/components/footer/ComparisonFooter.tsx</code></td><td>3</td></tr>
+      <tr><td>ContractorHeader</td><td><code>src/components/contractor-header/ContractorHeader.tsx</code></td><td>2</td></tr>
+      <tr><td>Headers</td><td><code>src/components/headers/DesktopHeader.tsx</code></td><td>2</td></tr>
+      <tr><td>ModalCard</td><td><code>src/components/modal-card/ModalCard.tsx</code></td><td>2</td></tr>
+      <tr><td>PageFilters</td><td><code>src/components/page-filters/PageFilters.tsx</code></td><td>1</td></tr>
+      <tr><td>SegmentedBar</td><td><code>src/components/segmented-bar/SegmentedBar.tsx</code></td><td>3</td></tr>
+      <tr><td>SegmentedBarData</td><td><code>src/components/segmented-bar/SegmentedBarData.tsx</code></td><td>1</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Design System / Organisms / Content — <code>Design System/Organisms/Content/*</code></h3>
+  <p><code>src/components/bid-overview-card/</code></p>
+  <table className="sb-inv-table">
+    <thead><tr><th>Component</th><th>Source path</th><th>Stories</th></tr></thead>
+    <tbody>
+      <tr><td>BidOverviewCard</td><td><code>src/components/bid-overview-card/bid-overview-card.tsx</code></td><td>12</td></tr>
+    </tbody>
+  </table>
+
+</div>
+
+<style>
+  {`
+  .sb-container {
+    margin-bottom: 48px;
+  }
+
+  .sb-inv-summary,
+  .sb-inv-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 32px;
+    font-size: 13px;
+  }
+
+  .sb-inv-summary th,
+  .sb-inv-table th {
+    background: #f6f9fc;
+    border: 1px solid #e0e0e0;
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: 600;
+  }
+
+  .sb-inv-summary td,
+  .sb-inv-table td {
+    border: 1px solid #e0e0e0;
+    padding: 7px 12px;
+    vertical-align: top;
+  }
+
+  .sb-inv-summary tr:nth-child(even) td,
+  .sb-inv-table tr:nth-child(even) td {
+    background: #fafafa;
+  }
+
+  .sb-inv-summary {
+    max-width: 320px;
+    margin-bottom: 40px;
+  }
+
+  .sb-section {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    gap: 20px;
+  }
+
+  img {
+    object-fit: cover;
+  }
+
+  .sb-section-title {
+    margin-bottom: 32px;
+  }
+
+  .sb-section a:not(h1 a, h2 a, h3 a) {
+    font-size: 14px;
+  }
+
+  .sb-section-item, .sb-grid-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sb-section-item-heading {
+    padding-top: 20px !important;
+    padding-bottom: 5px !important;
+    margin: 0 !important;
+  }
+  .sb-section-item-paragraph {
+    margin: 0;
+    padding-bottom: 10px;
+  }
+
+  .sb-chevron {
+    margin-left: 5px;
+  }
+
+  .sb-features-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-gap: 32px 20px;
+  }
+
+  .sb-socials {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .sb-socials p {
+    margin-bottom: 10px;
+  }
+
+  .sb-explore-image {
+    max-height: 32px;
+    align-self: flex-start;
+  }
+
+  .sb-addon {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    position: relative;
+    background-color: #EEF3F8;
+    border-radius: 5px;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    background: #EEF3F8;
+    height: 180px;
+    margin-bottom: 48px;
+    overflow: hidden;
+  }
+
+  .sb-addon-text {
+    padding-left: 48px;
+    max-width: 240px;
+  }
+
+  .sb-addon-text h4 {
+    padding-top: 0px;
+  }
+
+  .sb-addon-img {
+    position: absolute;
+    left: 345px;
+    top: 0;
+    height: 100%;
+    width: 200%;
+    overflow: hidden;
+  }
+
+  .sb-addon-img img {
+    width: 650px;
+    transform: rotate(-15deg);
+    margin-left: 40px;
+    margin-top: -72px;
+    box-shadow: 0 0 1px rgba(255, 255, 255, 0);
+    backface-visibility: hidden;
+  }
+
+  @media screen and (max-width: 800px) {
+    .sb-addon-img {
+      left: 300px;
+    }
+  }
+
+  @media screen and (max-width: 600px) {
+    .sb-section {
+      flex-direction: column;
+    }
+
+    .sb-features-grid {
+      grid-template-columns: repeat(1, 1fr);
+    }
+
+    .sb-socials {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .sb-addon {
+      height: 280px;
+      align-items: flex-start;
+      padding-top: 32px;
+      overflow: hidden;
+    }
+
+    .sb-addon-text {
+      padding-left: 24px;
+    }
+
+    .sb-addon-img {
+      right: 0;
+      left: 0;
+      top: 130px;
+      bottom: 0;
+      overflow: hidden;
+      height: auto;
+      width: 124%;
+    }
+
+    .sb-addon-img img {
+      width: 1200px;
+      transform: rotate(-12deg);
+      margin-left: 0;
+      margin-top: 48px;
+      margin-bottom: -40px;
+      margin-left: -24px;
+    }
+  }
+  `}
+</style>
