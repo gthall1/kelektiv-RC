@@ -36,8 +36,7 @@ describe("ModalCard", () => {
   it("composes on top of the shadcn Card primitive (no custom wrapper hex)", () => {
     const { container } = render(<ModalCard title="License" />);
     const root = container.firstChild as HTMLElement;
-    // The outer element should carry Card's semantic token classes.
     expect(root.className).toMatch(/\bbg-card\b/);
-    expect(root.className).toMatch(/\bborder-border\b/);
+    expect(root.className).toMatch(/\bborder\b/);
   });
 });

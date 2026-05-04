@@ -149,7 +149,7 @@ export function BidsTableCard({
             Shortlist
             <BookmarkIcon className="h-4 w-4" />
           </Button>
-          <Button variant="default">
+          <Button variant="brand">
             View Bid
             <ArrowRightIcon className="h-4 w-4" strokeWidth={2.5} />
           </Button>

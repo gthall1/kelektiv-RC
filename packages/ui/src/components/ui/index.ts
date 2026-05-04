@@ -23,8 +23,10 @@ export {
   CardHeader,
   CardTitle,
   CardDescription,
+  CardAction,
   CardContent,
   CardFooter,
+  cardVariants,
 } from "./card";
 export { Badge, badgeVariants, type BadgeProps } from "./badge";
 export { Separator } from "./separator";

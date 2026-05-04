@@ -116,3 +116,29 @@ Three things would close the majority of the remaining drift in a single focused
 3. **A second per-chunk verification pass** with the Verifier Agent operating in strict mode — selecting each chunk in Storybook side-by-side with the Figma node and only marking the chunk done when its diff report is empty. This is the "polish pass" that the spec §5 warns is more expensive when batched at the end of the project than when run per chunk.
 
 With those three inputs, the Comparison Components screen can move from "structurally correct, ⚠️ minor everywhere" to "✅ clean across the board" in a single focused agent run.
+
+---
+
+## Phase 3 update (2026-05-02)
+
+Phase 3 closed. Refactor pass driven by Taras's post-Phase-2 feedback (custom primitives, missing API surface, baked-in styling, redundant prompt instructions).
+
+### What changed
+- **All 11 primitives regenerated from official shadcn** via `npx shadcn@latest add <name> -c packages/ui --yes`. Plain function components, `React.ComponentProps<...>`, `data-slot` attributes, no `forwardRef`. Full API surface — Card now exposes `CardAction`.
+- **Variant layer for RC styling** added to Card, Badge, Button. Pattern: `variant="default"` ≈ vanilla shadcn, `variant="brand"` = RC-approved. Domain components (`BidsTableCard` View Bid, `ComparisonFooter` primary CTA) use `variant="brand"` so brand intent is explicit at the call site.
+- **Badge variants now consume semantic tokens.** Previously had `bg-green-500`, `bg-yellow-500`, `bg-blue-500` baked in; now uses `bg-success`, `bg-warning`, `bg-pending`, `bg-accent` (defined in `styles.css`). Zero raw palette colors in any component file.
+- **Post-shadcn-add cleanup completed** per FIGMA_TO_REACT_SPEC §3c. Checkbox, Select, DropdownMenu had their `lucide-react` imports swapped for `../icons/Icons`. `ChevronRightIcon` and `CircleIcon` added to Icons.tsx. `lucide-react` removed from `package.json`.
+- **Agent prompt simplified.** `AGENT_PROMPT_GUIDELINES.md` documents what the prompt should keep (RC-specific tokens, variants, composition, install rules) and what should be deferred to the official shadcn skill. No more shadcn rule duplication.
+
+### Verification
+| Check | Result |
+|-------|--------|
+| `pnpm --filter @kds/ui typecheck` | clean |
+| `pnpm --filter @kds/ui test` | 28/28 passing |
+| `pnpm --filter @kds/ui build-storybook` | clean |
+| `pnpm --filter @kds/nextjs-install-check build` | clean |
+| Raw hex / palette colors / inline-style hex in components | grep returns zero |
+| Appearance-named tokens in `@theme` | grep returns zero |
+| `lucide-react` references in source | grep returns zero |
+
+Detailed report: [`PHASE_3_COMPLETION.md`](./PHASE_3_COMPLETION.md).

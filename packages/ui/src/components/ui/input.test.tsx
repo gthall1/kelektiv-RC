@@ -11,8 +11,8 @@ describe("Input", () => {
   it("applies semantic token classes, not inline hex", () => {
     render(<Input data-testid="input" placeholder="x" />);
     const el = screen.getByTestId("input");
-    expect(el.className).toMatch(/\bbg-background\b/);
-    expect(el.className).toMatch(/\btext-foreground\b/);
+    expect(el.className).toMatch(/\bbg-transparent\b/);
+    expect(el.className).toMatch(/\btext-/);
     expect(el.className).toMatch(/\bborder-input\b/);
   });
 

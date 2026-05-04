@@ -13,8 +13,8 @@ describe("Button", () => {
     expect(screen.getByRole("button")).toHaveAttribute("type", "button");
   });
 
-  it("applies primary variant's semantic tokens", () => {
-    render(<Button variant="primary">Approve</Button>);
+  it("applies brand variant's semantic tokens", () => {
+    render(<Button variant="brand">Approve</Button>);
     expect(screen.getByRole("button").className).toMatch(/\bbg-primary\b/);
   });
 

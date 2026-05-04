@@ -10,7 +10,7 @@ import { cn } from "../../lib/cn";
  *
  *  Background:    bg-secondary (deep navy from the secondary token)
  *  Prompt text:   muted-foreground on secondary surface
- *  Primary CTA:   Button variant="primary"
+ *  Primary CTA:   Button variant="brand"
  *  Secondary CTA: Button variant="secondary"
  */
 
@@ -53,7 +53,7 @@ export function FooterPrimaryButton({
   ...props
 }: Omit<ButtonProps, "variant">) {
   return (
-    <Button variant="primary" onClick={onClick} {...props}>
+    <Button variant="brand" onClick={onClick} {...props}>
       {children}
     </Button>
   );

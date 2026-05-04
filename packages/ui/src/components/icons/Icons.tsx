@@ -234,3 +234,19 @@ export function StickyNoteIcon(p: IconProps) {
     </Base>
   );
 }
+
+export function ChevronRightIcon(p: IconProps) {
+  return (
+    <Base {...p}>
+      <polyline points="9 18 15 12 9 6" />
+    </Base>
+  );
+}
+
+export function CircleIcon(p: IconProps) {
+  return (
+    <Base {...p}>
+      <circle cx="12" cy="12" r="10" />
+    </Base>
+  );
+}

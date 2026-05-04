@@ -89,11 +89,11 @@ export default function InstallCheck() {
         <Card>
           <CardHeader>
             <CardTitle>Button</CardTitle>
-            <CardDescription>All 7 variants + 4 sizes + icon button</CardDescription>
+            <CardDescription>Official shadcn variants + RC brand variant + sizes</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
             <Button>Default</Button>
-            <Button variant="primary">Primary</Button>
+            <Button variant="brand">Brand</Button>
             <Button variant="secondary">Secondary</Button>
             <Button variant="outline">Outline</Button>
             <Button variant="ghost">Ghost</Button>
@@ -102,7 +102,7 @@ export default function InstallCheck() {
             <Button disabled>Disabled</Button>
             <Separator orientation="vertical" className="h-8" />
             <Button size="sm">Small</Button>
-            <Button size="md">Medium</Button>
+            <Button>Default size</Button>
             <Button size="lg">Large</Button>
           </CardContent>
         </Card>
@@ -244,13 +244,15 @@ export default function InstallCheck() {
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
             <Badge>Default</Badge>
-            <Badge variant="primary">Primary</Badge>
+            <Badge variant="brand">Brand</Badge>
+            <Badge variant="secondary">Secondary</Badge>
             <Badge variant="success">Fastest</Badge>
             <Badge variant="warning">Review needed</Badge>
             <Badge variant="danger">Rejected</Badge>
             <Badge variant="info">In review</Badge>
             <Badge variant="pending">Questions/notes pending</Badge>
             <Badge variant="outline">Outline</Badge>
+            <Badge variant="destructive">Destructive</Badge>
           </CardContent>
         </Card>
       </section>
